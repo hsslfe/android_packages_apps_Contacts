@@ -109,6 +109,13 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private View mExpressiveIntro;
     private View mExpressiveSearch;
     private boolean mExpressiveSearchCollapsed;
+    private final Rect mExpressiveSearchBounds = new Rect();
+
+    public void restoreExpressiveSearchIcon() {
+        if (isExpressiveSearchCollapsed() && mActivity != null && !mActivity.isInSecondLevel()) {
+            mActionBarAdapter.setExpressiveSearchCollapsed(true);
+        }
+    }
 
     public boolean isExpressiveSearchCollapsed() {
         return mExpressiveSearchCollapsed && mActionBarAdapter != null
@@ -128,7 +135,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         final boolean normal = !mActionBarAdapter.isSearchMode()
                 && !mActionBarAdapter.isSelectionMode();
         final boolean collapsed = normal && getListView().getChildCount() > 0
-                && !mExpressiveSearch.getGlobalVisibleRect(new android.graphics.Rect());
+                && (!mExpressiveSearch.isAttachedToWindow()
+                        || !mExpressiveSearch.isShown()
+                        || !mExpressiveSearch.getGlobalVisibleRect(mExpressiveSearchBounds));
         if (collapsed != mExpressiveSearchCollapsed) {
             mExpressiveSearchCollapsed = collapsed;
             mActionBarAdapter.setExpressiveSearchCollapsed(collapsed);
