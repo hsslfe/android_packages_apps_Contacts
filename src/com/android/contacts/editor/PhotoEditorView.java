@@ -156,7 +156,8 @@ public class PhotoEditorView extends RelativeLayout implements View.OnClickListe
                 } else {
                     // Make the photo slightly shorter that it is wide
                     photoWidth = getWidth();
-                    photoHeight = (int) (photoWidth / mPortraitPhotoRatio);
+                    final int compactHeight = Math.round(176 * getResources().getDisplayMetrics().density);
+                    photoHeight = Math.min(compactHeight, (int) (photoWidth / mPortraitPhotoRatio));
                 }
                 final ViewGroup.LayoutParams layoutParams = getLayoutParams();
                 layoutParams.height = photoHeight;
