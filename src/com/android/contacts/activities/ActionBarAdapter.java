@@ -390,7 +390,9 @@ public class ActionBarAdapter implements OnCloseListener {
         final boolean isTabHeightChanging = isSearchModeChanging || isSelectionModeChanging;
 
         // Update toolbar and status bar color.
-        mToolBarFrame.setBackgroundColor(MaterialColorMapUtils.getToolBarColor(mActivity));
+        mToolBarFrame.setBackgroundColor(mSelectionMode
+                ? mActivity.getColor(R.color.contextual_selection_bar_color)
+                : MaterialColorMapUtils.getToolBarColor(mActivity));
         mToolbar.setTitleTextColor(getToolbarForeground());
         updateStatusBarColor(isSelectionModeChanging && !isSearchModeChanging);
 
@@ -479,13 +481,7 @@ public class ActionBarAdapter implements OnCloseListener {
                             final ImageView overflow = (ImageView) view;
 
                             // Update the overflow image color.
-                            final int iconColor;
-                            if (mSelectionMode) {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_color_grey_solid);
-                            } else {
-                                iconColor = getToolbarForeground();
-                            }
+                            final int iconColor = getToolbarForeground();
                             overflow.setImageTintList(ColorStateList.valueOf(iconColor));
                         }
 
@@ -513,6 +509,7 @@ public class ActionBarAdapter implements OnCloseListener {
     }
 
     private int getToolbarForeground() {
+        if (mSelectionMode) return mActivity.getColor(R.color.expressive_heading);
         return mActivity.getColor(mActivity instanceof PeopleActivity
                 && !((PeopleActivity) mActivity).isGroupView()
                 ? R.color.expressive_heading : R.color.actionbar_text_color);
