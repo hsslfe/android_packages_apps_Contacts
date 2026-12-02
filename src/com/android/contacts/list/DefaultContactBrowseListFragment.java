@@ -108,6 +108,33 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private View mSearchHeaderView;
     private View mExpressiveIntro;
     private View mExpressiveSearch;
+    private boolean mExpressiveSearchCollapsed;
+
+    public boolean isExpressiveSearchCollapsed() {
+        return mExpressiveSearchCollapsed && mActionBarAdapter != null
+                && !mActionBarAdapter.isSearchMode() && !mActionBarAdapter.isSelectionMode();
+    }
+
+    @Override
+    public void onScroll(android.widget.AbsListView view, int firstVisibleItem,
+            int visibleItemCount, int totalItemCount) {
+        super.onScroll(view, firstVisibleItem, visibleItemCount, totalItemCount);
+        updateCollapsedSearch();
+    }
+
+    private void updateCollapsedSearch() {
+        if (mExpressiveSearch == null || mActivity == null || mActionBarAdapter == null
+                || getListView() == null || mActivity.isInSecondLevel()) return;
+        final boolean normal = !mActionBarAdapter.isSearchMode()
+                && !mActionBarAdapter.isSelectionMode();
+        final boolean collapsed = normal && getListView().getChildCount() > 0
+                && !mExpressiveSearch.getGlobalVisibleRect(new android.graphics.Rect());
+        if (collapsed != mExpressiveSearchCollapsed) {
+            mExpressiveSearchCollapsed = collapsed;
+            mActionBarAdapter.setExpressiveSearchCollapsed(collapsed);
+            mActivity.invalidateOptionsMenu();
+        }
+    }
     private View mExpressiveTabs;
     private android.widget.TextView mContactsTab;
     private android.widget.TextView mFavouriteTabView;
@@ -1119,6 +1146,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
                 mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode();
         makeMenuItemVisible(menu, R.id.menu_search, false);
         updateExpressiveHome();
+        updateCollapsedSearch();
+        makeMenuItemVisible(menu, R.id.menu_expressive_drawer, isExpressiveSearchCollapsed());
 
         final boolean showSelectedContactOptions =
                 mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
@@ -1173,6 +1202,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
                 // "UP" icon press -- should be treated as "back".
                 mActivity.onBackPressed();
             }
+            return true;
+        } else if (id == R.id.menu_expressive_drawer) {
+            mActivity.openExpressiveDrawer();
             return true;
         } else if (id == R.id.menu_search) {
             if (!mActionBarAdapter.isSelectionMode()) {
