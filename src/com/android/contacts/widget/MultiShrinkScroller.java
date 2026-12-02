@@ -341,16 +341,10 @@ public class MultiShrinkScroller extends FrameLayout {
             @Override
             public void run() {
                 if (!mIsTwoPanel) {
-                    // We never want the height of the photo view to exceed its width.
-                    final float density = getResources().getDisplayMetrics().density;
-                    mMaximumHeaderHeight = Math.max(mMinimumHeaderHeight,
-                            Math.min(mPhotoViewContainer.getWidth(), Math.round(260 * density)));
-                    mIntermediateHeaderHeight = Math.max(mMinimumHeaderHeight,
-                            Math.min(mMaximumHeaderHeight, Math.round(240 * density)));
+                    updatePortraitHeaderBounds();
                 }
                 mMaximumPortraitHeaderHeight = mIsTwoPanel ? getHeight()
                         : mPhotoViewContainer.getWidth();
-                setHeaderHeight(getMaximumScrollableHeaderHeight());
                 if (shouldUpdateNameViewHeight) {
                     mMaximumHeaderTextSize = mTitleAndPhoneticNameView.getHeight();
                     mMaximumFullNameViewHeight = mFullNameView.getHeight();
@@ -394,11 +388,38 @@ public class MultiShrinkScroller extends FrameLayout {
                             - 2 * mMaximumTitleMargin);
                 }
 
+                if (!mIsTwoPanel) {
+                    updatePortraitHeaderBounds();
+                }
+                setHeaderHeight(getMaximumScrollableHeaderHeight());
                 calculateCollapsedLargeTitlePadding();
                 updateHeaderTextSizeAndMargin();
                 configureGradientViewHeights();
             }
         });
+    }
+
+    /**
+     * Size the portrait hero from the actual name block instead of reserving a
+     * fixed tall photo header. Additional name lines increase its height.
+     */
+    private void updatePortraitHeaderBounds() {
+        final int width = mPhotoViewContainer.getWidth();
+        if (width <= 0) return;
+        final int textWidth = Math.max(1, width - 2 * mMaximumTitleMargin);
+        mFullNameView.setMaxWidth(textWidth);
+        mPhoneticNameView.setMaxWidth(textWidth);
+        mTitleAndPhoneticNameView.measure(
+                MeasureSpec.makeMeasureSpec(textWidth, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        mMaximumHeaderTextSize = Math.max(1, mTitleAndPhoneticNameView.getMeasuredHeight());
+        final float density = getResources().getDisplayMetrics().density;
+        final int avatar = Math.min(Math.round(100 * density), width / 2);
+        final int gap = Math.round(10 * density);
+        final int bottom = Math.round(8 * density);
+        mIntermediateHeaderHeight = Math.max(mMinimumHeaderHeight,
+                mActionBarSize + avatar + gap + bottom + mMaximumHeaderTextSize);
+        mMaximumHeaderHeight = mIntermediateHeaderHeight + Math.round(12 * density);
     }
 
     private void configureGradientViewHeights() {
@@ -423,7 +444,14 @@ public class MultiShrinkScroller extends FrameLayout {
         mTitleAndPhoneticNameView.post(() -> {
             if (!mIsTwoPanel && mMaximumHeaderHeight > mMinimumHeaderHeight
                     && mMaximumHeaderTextSize > 0 && isAttachedToWindow()) {
-                updateHeaderTextSizeAndMargin();
+                final int oldExpandedHeight = getMaximumScrollableHeaderHeight();
+                final int oldHeight = getToolbarHeight();
+                updatePortraitHeaderBounds();
+                final int newExpandedHeight = getMaximumScrollableHeaderHeight();
+                // Preserve a collapsed/partially scrolled header on a name change.
+                setHeaderHeight(oldHeight >= oldExpandedHeight
+                        ? newExpandedHeight : Math.min(oldHeight, newExpandedHeight));
+                configureGradientViewHeights();
             }
         });
         // We have a phone number as "mFullNameView" so make it always LTR.
@@ -1141,7 +1169,7 @@ public class MultiShrinkScroller extends FrameLayout {
                 + expandedMargin * x) + startColumnWidth);
         // How offset the title should be from the bottom of the toolbar
         final int pretendBottomMargin =  (int) (mCollapsedTitleBottomMargin * (1 - x)
-                + mMaximumTitleMargin * x) ;
+                + getResources().getDimensionPixelSize(R.dimen.quickcontact_title_initial_bottom_margin) * x);
         // Calculate how offset the title should be from the top of the screen. Instead of
         // calling mTitleAndPhoneticNameView.getHeight() use the mMaximumHeaderTextSize for this
         // calculation. The getHeight() value acts unexpectedly when mTitleAndPhoneticNameView is
@@ -1153,7 +1181,7 @@ public class MultiShrinkScroller extends FrameLayout {
         mTitleAndPhoneticNameView.setLayoutParams(titleLayoutParams);
         // Reserve the actual name area, including multi-line and phonetic names.
         mPhotoView.setAvatarBottomLimit(titleLayoutParams.topMargin - getTransparentViewHeight()
-                - Math.round(24 * getResources().getDisplayMetrics().density));
+                - Math.round(10 * getResources().getDisplayMetrics().density));
     }
 
     private void updatePhotoTintAndDropShadow() {

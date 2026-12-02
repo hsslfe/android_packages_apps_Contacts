@@ -76,11 +76,14 @@ public class QuickContactImageView extends ImageView {
         if (mOriginalDrawable == null || mIllustration == null) return;
         final float density = getResources().getDisplayMetrics().density;
         final float top = 56 * density;
-        final float bottom = Math.min(getHeight() - 70 * density, mAvatarBottomLimit);
-        final float size = Math.min(112 * density, Math.min(getWidth() * .50f, bottom - top));
+        final boolean portrait = !getResources().getBoolean(R.bool.quickcontact_two_panel);
+        final float bottom = portrait ? Math.min(getHeight(), mAvatarBottomLimit)
+                : Math.min(getHeight() - 70 * density, mAvatarBottomLimit);
+        final float size = Math.min((portrait ? 100 : 112) * density,
+                Math.min(getWidth() * .50f, bottom - top));
         if (size <= 8 * density) return;
         final float cx = getWidth() / 2f;
-        final float cy = (top + bottom) / 2f;
+        final float cy = portrait ? bottom - size / 2f : (top + bottom) / 2f;
         final int alpha = Math.min(255, Math.round(size / (80 * density) * 255));
         final int left = Math.round(cx - size / 2);
         final int upper = Math.round(cy - size / 2);
