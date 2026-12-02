@@ -934,7 +934,9 @@ public class ContactListItemView extends ViewGroup
 
     /** Keep card styling independent of section headers and contact binding. */
     public void setExpressiveCard(boolean favorite) {
-        final int resource = favorite ? R.drawable.expressive_favorite_card
+        final int resource = mCheckBox != null && mCheckBox.isChecked()
+                ? R.drawable.expressive_selected_contact_card
+                : favorite ? R.drawable.expressive_favorite_card
                 : R.drawable.expressive_contact_card;
         final int gutter = mIsSectionHeaderEnabled ? mHeaderWidth : 0;
         final boolean rtl = ViewUtil.isViewLayoutRtl(this);
