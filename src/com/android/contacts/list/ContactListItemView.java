@@ -1349,6 +1349,10 @@ public class ContactListItemView extends ViewGroup
     public AppCompatCheckBox getCheckBox() {
         if (mCheckBox == null) {
             mCheckBox = new AppCompatCheckBox(getContext());
+            mCheckBox.setSupportButtonTintList(new android.content.res.ColorStateList(
+                    new int[][] { new int[] { android.R.attr.state_checked }, new int[0] },
+                    new int[] { getContext().getColor(R.color.expressive_accent),
+                            getContext().getColor(R.color.expressive_secondary) }));
             // Make non-focusable, so the rest of the ContactListItemView can be clicked.
             mCheckBox.setFocusable(false);
             addView(mCheckBox);
