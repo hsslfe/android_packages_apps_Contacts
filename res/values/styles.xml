@@ -17,6 +17,10 @@
            xmlns:tools="http://schemas.android.com/tools">
 
     <style name="EditorActivityTheme" parent="@style/PeopleActivityTheme">
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="colorAccent">@color/expressive_accent</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
         <item name="actionBarStyle">@style/EditorActionBarStyle</item>
         <item name="colorButtonNormal">@color/background_primary</item>
         <item name="windowActionModeOverlay">true</item>
@@ -271,6 +275,12 @@
     </style>
 
     <style name="ContactsPreferencesTheme" parent="@style/PeopleThemeAppCompat">
+        <item name="actionBarStyle">@style/ExpressivePreferencesActionBar</item>
+        <item name="actionBarTheme">@style/ExpressiveContactsToolbarOverlay</item>
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="colorAccent">@color/expressive_accent</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
     </style>
 
@@ -606,6 +616,16 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
     <style name="DrawerSecondLineSummaryTextStyle" parent="DrawerItemTextStyle">
         <item name="android:textColor">@color/quantum_black_secondary_text</item>
         <item name="android:layout_width">match_parent</item>
+    </style>
+    <style name="ExpressivePreferencesActionBar" parent="@style/ContactsActionBarStyleAppCompat">
+        <item name="background">@color/background_primary</item>
+        <item name="android:background">@color/background_primary</item>
+        <item name="titleTextStyle">@style/ExpressivePreferencesTitle</item>
+        <item name="android:titleTextStyle">@style/ExpressivePreferencesTitle</item>
+        <item name="elevation">0dp</item>
+    </style>
+    <style name="ExpressivePreferencesTitle" parent="@style/ContactsActionBarTitleTextAppCompat">
+        <item name="android:textColor">@color/expressive_heading</item>
     </style>
     <style name="ExpressiveContactsToolbarOverlay" parent="ThemeOverlay.AppCompat.Light">
         <item name="colorControlNormal">@color/expressive_heading</item>
