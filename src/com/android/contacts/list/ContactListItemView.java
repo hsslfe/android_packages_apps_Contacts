@@ -453,6 +453,12 @@ public class ContactListItemView extends ViewGroup
             effectiveWidth = specWidth - getPaddingLeft() - getPaddingRight();
         }
 
+        if (isVisible(mExpressiveFavoriteIcon)) {
+            final int size = Math.round(14 * getResources().getDisplayMetrics().density);
+            mExpressiveFavoriteIcon.measure(MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY));
+            effectiveWidth -= size + Math.round(6 * getResources().getDisplayMetrics().density);
+        }
         if (mIsSectionHeaderEnabled) {
             effectiveWidth -= mHeaderWidth;
         }
@@ -684,6 +690,18 @@ public class ContactListItemView extends ViewGroup
         }
 
         final View photoView = mQuickContact != null ? mQuickContact : mPhotoView;
+        if (isVisible(mExpressiveFavoriteIcon)) {
+            final int size = mExpressiveFavoriteIcon.getMeasuredWidth();
+            final int gap = Math.round(6 * getResources().getDisplayMetrics().density);
+            final int starTop = (topBound + bottomBound - size) / 2 + mAvatarOffsetTop;
+            if (mPhotoPosition == PhotoPosition.LEFT) {
+                mExpressiveFavoriteIcon.layout(leftBound, starTop, leftBound + size, starTop + size);
+                leftBound += size + gap;
+            } else {
+                mExpressiveFavoriteIcon.layout(rightBound - size, starTop, rightBound, starTop + size);
+                rightBound -= size + gap;
+            }
+        }
         if (mPhotoPosition == PhotoPosition.LEFT) {
             // Photo is the left most view. All the other Views should on the right of the photo.
             if (photoView != null) {
@@ -928,15 +946,27 @@ public class ContactListItemView extends ViewGroup
         }
     }
 
+    private ImageView mExpressiveFavoriteIcon;
     private int mExpressiveCardResource;
     private int mExpressiveCardGutter;
     private boolean mExpressiveCardRtl;
 
     /** Keep card styling independent of section headers and contact binding. */
     public void setExpressiveCard(boolean favorite) {
+        if (favorite && mExpressiveFavoriteIcon == null) {
+            mExpressiveFavoriteIcon = new ImageView(getContext());
+            mExpressiveFavoriteIcon.setImageResource(R.drawable.quantum_ic_star_vd_theme_24);
+            mExpressiveFavoriteIcon.setImageTintList(ColorStateList.valueOf(
+                    getContext().getColor(R.color.expressive_accent)));
+            mExpressiveFavoriteIcon.setContentDescription(
+                    getContext().getString(R.string.contactsFavoritesLabel));
+            addView(mExpressiveFavoriteIcon);
+        }
+        if (mExpressiveFavoriteIcon != null) {
+            mExpressiveFavoriteIcon.setVisibility(favorite ? VISIBLE : GONE);
+        }
         final int resource = mCheckBox != null && mCheckBox.isChecked()
                 ? R.drawable.expressive_selected_contact_card
-                : favorite ? R.drawable.expressive_favorite_card
                 : R.drawable.expressive_contact_card;
         final int gutter = mIsSectionHeaderEnabled ? mHeaderWidth : 0;
         final boolean rtl = ViewUtil.isViewLayoutRtl(this);
