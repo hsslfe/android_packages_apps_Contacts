@@ -143,12 +143,18 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         final boolean index = tabs && mVisibleContactCount > 0;
         mAlphabetIndex.setVisibility(index ? View.VISIBLE : View.GONE);
         getListView().setFastScrollEnabled(false);
-        final android.view.ViewGroup.MarginLayoutParams lp =
-                (android.view.ViewGroup.MarginLayoutParams) getListView().getLayoutParams();
-        final int inset = index ? Math.round(32 * getResources().getDisplayMetrics().density) : 0;
-        if (lp.rightMargin != inset) {
-            lp.rightMargin = inset;
-            getListView().setLayoutParams(lp);
+        // SwipeRefreshLayout uses plain LayoutParams for its ListView child.
+        // Reserve the index space on the refresh container, which belongs to the FrameLayout.
+        final SwipeRefreshLayout refresh = getSwipeRefreshLayout();
+        if (refresh != null
+                && refresh.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            final FrameLayout.LayoutParams lp =
+                    (FrameLayout.LayoutParams) refresh.getLayoutParams();
+            final int inset = index ? Math.round(32 * getResources().getDisplayMetrics().density) : 0;
+            if (lp.rightMargin != inset) {
+                lp.rightMargin = inset;
+                refresh.setLayoutParams(lp);
+            }
         }
     }
     private View mSearchProgress;
