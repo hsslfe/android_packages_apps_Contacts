@@ -31,6 +31,8 @@ import com.android.contacts.R;
  * A custom view for the pinned section header shown at the top of the contact list.
  */
 public class ContactListPinnedHeaderView extends TextView {
+    private final android.graphics.Paint mChipPaint = new android.graphics.Paint(
+            android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     public ContactListPinnedHeaderView(Context context, AttributeSet attrs, View parent) {
         super(context, attrs);
@@ -50,8 +52,10 @@ public class ContactListPinnedHeaderView extends TextView {
         int widthIncludingPadding = paddingStartOffset + textWidth;
         a.recycle();
 
-        setBackgroundColor(backgroundColor);
+        setBackgroundColor(Color.TRANSPARENT);
         setTextAppearance(getContext(), R.style.SectionHeaderStyle);
+        setTextColor(context.getColor(R.color.expressive_art_icon));
+        mChipPaint.setColor(context.getColor(R.color.expressive_art_container));
         setLayoutParams(new LayoutParams(widthIncludingPadding, LayoutParams.WRAP_CONTENT));
         setLayoutDirection(parent.getLayoutDirection());
         setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
@@ -63,6 +67,19 @@ public class ContactListPinnedHeaderView extends TextView {
                 getPaddingTop() + (textOffsetTop * 2),
                 getPaddingEnd(),
                 getPaddingBottom());
+    }
+
+    @Override
+    protected void onDraw(android.graphics.Canvas canvas) {
+        final float density = getResources().getDisplayMetrics().density;
+        final float size = Math.min(30 * density, Math.min(getWidth(), getHeight()));
+        final float cx = (getWidth() + getPaddingLeft() - getPaddingRight()) / 2f;
+        final float cy = (getHeight() + getPaddingTop() - getPaddingBottom()) / 2f;
+        if (size > 0) {
+            canvas.drawRoundRect(cx - size / 2, cy - size / 2, cx + size / 2,
+                    cy + size / 2, 10 * density, 10 * density, mChipPaint);
+        }
+        super.onDraw(canvas);
     }
 
     /**
