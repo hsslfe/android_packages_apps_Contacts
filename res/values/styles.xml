@@ -101,7 +101,13 @@
 
     <style name="LaunchScreenTheme" parent="Theme.AppCompat.DayNight.DarkActionBar">
         <item name="android:windowBackground">@drawable/quantum_launchscreen_contacts</item>
-        <item name="colorPrimaryDark">@color/primary_color_dark</item>
+        <item name="colorPrimaryDark">@color/background_primary</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:navigationBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/expressive_light_bars</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="colorPrimary">@color/primary_color</item>
     </style>
 

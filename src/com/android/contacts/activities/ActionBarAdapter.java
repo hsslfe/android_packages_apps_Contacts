@@ -530,6 +530,15 @@ public class ActionBarAdapter implements OnCloseListener {
     }
 
     private void updateStatusBarColor(boolean shouldAnimate) {
+        if (mActivity instanceof PeopleActivity) {
+            // PeopleActivity owns the inset surface. Never animate its Window color.
+            if (mStatusBarAnimator != null) {
+                mStatusBarAnimator.cancel();
+                mStatusBarAnimator = null;
+            }
+            ((PeopleActivity) mActivity).updateStatusBarBackground();
+            return;
+        }
         if (!CompatUtils.isLollipopCompatible()) {
             return; // we can't change the status bar color prior to Lollipop
         }

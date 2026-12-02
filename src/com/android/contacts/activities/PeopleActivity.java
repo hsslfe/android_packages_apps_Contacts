@@ -370,7 +370,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mContactListFilterController.checkFilterValidity(false);
 
         super.setContentView(R.layout.contacts_drawer_activity);
-        configureNavigationBar();
+        configureSystemBars();
 
         // Set up the action bar.
         mToolbar = getView(R.id.toolbar);
@@ -440,35 +440,54 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     /**
-     * Keep scrolling content out of the gesture area on edge-to-edge releases.
-     * The outer surface owns only the bottom navigation inset; DrawerLayout
-     * continues to handle the status bar, cutouts and the remaining IME inset.
+     * The opaque outer surface owns both system bar insets. The drawer and
+     * selection toolbar must not independently paint or animate the cutout.
      */
-    private void configureNavigationBar() {
+    private void configureSystemBars() {
+        final View root = findViewById(R.id.contacts_navigation_inset_root);
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                final int top = insets.getInsets(WindowInsets.Type.statusBars()
+                        | WindowInsets.Type.displayCutout()).top;
+                final int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                if (view.getPaddingTop() != top || view.getPaddingBottom() != bottom) {
+                    view.setPadding(0, top, 0, bottom);
+                }
+                // Forward only the remaining insets, including the IME.
+                return insets.inset(0, top, 0, bottom);
+            });
+            root.requestApplyInsets();
+        }
+        applySystemBarSurface();
+    }
+
+    private void applySystemBarSurface() {
         final int surface = getColor(R.color.background_primary);
+        final View root = findViewById(R.id.contacts_navigation_inset_root);
+        if (root == null) return;
+        root.setBackgroundColor(surface);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
+        getWindow().setStatusBarColor(surface);
         getWindow().setNavigationBarColor(surface);
         if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
             getWindow().setNavigationBarContrastEnforced(false);
         }
         if (Build.VERSION.SDK_INT >= 30) {
             final WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
-                final int light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                final int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 controller.setSystemBarsAppearance(
-                        getResources().getBoolean(R.bool.expressive_light_bars) ? light : 0,
-                        light);
+                        getResources().getBoolean(R.bool.expressive_light_bars) ? flags : 0,
+                        flags);
             }
-            final View root = findViewById(R.id.contacts_navigation_inset_root);
-            root.setOnApplyWindowInsetsListener((view, insets) -> {
-                final int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
-                if (view.getPaddingBottom() != bottom) {
-                    view.setPadding(0, 0, 0, bottom);
-                }
-                // Do not let the drawer apply the same bottom inset a second time.
-                return insets.inset(0, 0, 0, bottom);
-            });
-            root.requestApplyInsets();
+        } else {
+            final View decor = getWindow().getDecorView();
+            final int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~flags)
+                    | (getResources().getBoolean(R.bool.expressive_light_bars) ? flags : 0));
         }
     }
 
@@ -665,9 +684,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onResume() {
         super.onResume();
 
-        if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
-            updateStatusBarBackground();
-        }
+        updateStatusBarBackground();
 
         if (mShouldSwitchToAllContacts) {
             switchToAllContacts();
@@ -696,21 +713,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void updateStatusBarBackground(int color) {
-        if (!CompatUtils.isLollipopCompatible()) return;
-        if (color == -1) {
-            mDrawerLayout.setStatusBarBackgroundColor(
-                    MaterialColorMapUtils.getStatusBarColor(this));
-        } else {
-            mDrawerLayout.setStatusBarBackgroundColor(color);
-        }
-        mDrawerLayout.invalidate();
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        final android.view.WindowInsetsController controller = getWindow().getInsetsController();
-        if (controller != null) {
-            final int flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-            controller.setSystemBarsAppearance(!isGroupView()
-                    && getResources().getBoolean(R.bool.expressive_light_bars) ? flag : 0, flag);
-        }
+        // Keep the notch surface independent of drawer, group and selection colors.
+        applySystemBarSurface();
     }
 
     @Override
@@ -1171,6 +1175,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         mToggle.onConfigurationChanged(newConfig);
+        updateStatusBarBackground();
     }
 
     protected void onCreateGroupMenuItemClicked() {
