@@ -36,9 +36,9 @@
 
     <color name="actionbar_background_color">@color/primary_color</color>
 
-    <color name="contextual_selection_bar_color">#f6f6f6</color>
+    <color name="contextual_selection_bar_color">@color/expressive_surface</color>
     <!-- Color of the status bar above the contextual selection bar. -->
-    <color name="contextual_selection_bar_status_bar_color">#bababa</color>
+    <color name="contextual_selection_bar_status_bar_color">@color/background_primary</color>
 
     <color name="primary_color_dark">@*android:color/system_accent1_700</color>
     <color name="primary_color">@*android:color/system_accent1_600</color>
