@@ -112,7 +112,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private android.widget.TextView mContactsTab;
     private android.widget.TextView mFavouriteTabView;
     private android.widget.TextView mTabEmpty;
-    private ExpressiveAlphabetIndex mAlphabetIndex;
     private boolean mFavouriteTab;
     private int mVisibleContactCount;
 
@@ -140,22 +139,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         mFavouriteTabView.setSelected(mFavouriteTab);
         mTabEmpty.setVisibility(tabs && mVisibleContactCount == 0 ? View.VISIBLE : View.GONE);
         mTabEmpty.setText(mFavouriteTab ? R.string.expressive_no_favourites : R.string.expressive_no_contacts);
-        final boolean index = tabs && mVisibleContactCount > 0;
-        mAlphabetIndex.setVisibility(index ? View.VISIBLE : View.GONE);
+        getListView().setFastScrollAlwaysVisible(false);
         getListView().setFastScrollEnabled(false);
-        // SwipeRefreshLayout uses plain LayoutParams for its ListView child.
-        // Reserve the index space on the refresh container, which belongs to the FrameLayout.
-        final SwipeRefreshLayout refresh = getSwipeRefreshLayout();
-        if (refresh != null
-                && refresh.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            final FrameLayout.LayoutParams lp =
-                    (FrameLayout.LayoutParams) refresh.getLayoutParams();
-            final int inset = index ? Math.round(32 * getResources().getDisplayMetrics().density) : 0;
-            if (lp.rightMargin != inset) {
-                lp.rightMargin = inset;
-                refresh.setLayoutParams(lp);
-            }
-        }
+        getListView().setVerticalScrollBarEnabled(false);
     }
     private View mSearchProgress;
     private View mEmptyAccountView;
@@ -576,15 +562,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         mContactsTab.setOnClickListener(v -> selectFavouriteTab(false));
         mFavouriteTabView.setOnClickListener(v -> selectFavouriteTab(true));
 
-        final FrameLayout listContainer = getView().findViewById(R.id.contact_list);
-        mAlphabetIndex = new ExpressiveAlphabetIndex(inflater.getContext(), getListView());
-        final float density = getResources().getDisplayMetrics().density;
-        final FrameLayout.LayoutParams indexParams = new FrameLayout.LayoutParams(
-                Math.round(88 * density), FrameLayout.LayoutParams.MATCH_PARENT,
-                android.view.Gravity.RIGHT);
-        indexParams.topMargin = Math.round(80 * density);
-        indexParams.bottomMargin = Math.round(88 * density);
-        listContainer.addView(mAlphabetIndex, indexParams);
         mSearchHeaderView = inflater.inflate(R.layout.search_header, headerContainer, false);
         headerContainer.addView(mSearchHeaderView);
         getListView().addHeaderView(headerContainer, null, false);
