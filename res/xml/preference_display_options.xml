@@ -17,60 +17,71 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="myInfo"
         android:title="@string/settings_my_info_title"/>
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="accounts"
         android:title="@string/settings_accounts">
     </Preference>
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="defaultAccount"
         android:title="@string/default_editor_account" />
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="customContactsFilter"
         android:title="@string/menu_contacts_filter"/>
 
     <com.android.contacts.preference.SortOrderPreference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="sortOrder"
         android:title="@string/display_options_sort_list_by"
         android:dialogTitle="@string/display_options_sort_list_by" />
 
     <com.android.contacts.preference.DisplayOrderPreference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="displayOrder"
         android:title="@string/display_options_view_names_as"
         android:dialogTitle="@string/display_options_view_names_as" />
 
     <com.android.contacts.preference.PhoneticNameDisplayPreference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="phoneticNameDisplay"
         android:title="@string/display_options_phonetic_name_fields"
         android:dialogTitle="@string/display_options_phonetic_name_fields"/>
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="import"
         android:title="@string/menu_import"/>
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="export"
         android:title="@string/menu_export"/>
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="blockedNumbers"
         android:title="@string/menu_blocked_numbers" />
 
     <Preference
         android:icon="@null"
+        android:layout="@layout/expressive_preference_row"
         android:key="about"
         android:title="@string/setting_about"
         android:order="@integer/about_contacts_order_number"/>
