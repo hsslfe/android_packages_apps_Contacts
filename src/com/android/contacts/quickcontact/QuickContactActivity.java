@@ -107,7 +107,6 @@ import com.android.contacts.ContactsActivity;
 import com.android.contacts.ContactsUtils;
 import com.android.contacts.DynamicShortcuts;
 import com.android.contacts.MoreContactUtils;
-import com.android.contacts.MoreContactUtils.EdgeToEdgeInsetHandler;
 import com.android.contacts.R;
 import com.android.contacts.ShortcutIntentBuilder;
 import com.android.contacts.ShortcutIntentBuilder.OnShortcutIntentCreatedListener;
@@ -724,7 +723,7 @@ public class QuickContactActivity extends ContactsActivity {
         mContactType = ContactType.UNKNOWN_TYPE;
 
         if (CompatUtils.isLollipopCompatible()) {
-            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setStatusBarColor(getColor(R.color.background_primary));
         }
 
         processIntent(getIntent());
@@ -769,8 +768,7 @@ public class QuickContactActivity extends ContactsActivity {
 
         final Toolbar toolbar = (Toolbar) findViewById(R.id.toolbar);
         findViewById(R.id.expressive_detail_back).setOnClickListener(v -> finish());
-        MoreContactUtils.setupEdgeToEdge(
-                this, new EdgeToEdgeInsetHandler(findViewById(R.id.toolbar_parent)));
+        configureDetailSystemBars();
         setActionBar(toolbar);
         getActionBar().setTitle(null);
         // Put a TextView with a known resource id into the ActionBar. This allows us to easily
@@ -2428,27 +2426,56 @@ public class QuickContactActivity extends ContactsActivity {
         mAboutCard.setColorAndFilter(detailAccent, mColorFilter);
     }
 
+    /**
+     * The detail window is translucent for its entrance/dismiss animation. Paint only
+     * the reserved system bar areas so the scrim cannot show through them.
+     */
+    private void configureDetailSystemBars() {
+        final int color = getColor(R.color.background_primary);
+        final android.view.Window window = getWindow();
+        window.setStatusBarColor(color);
+        window.setNavigationBarColor(color);
+        window.setStatusBarContrastEnforced(false);
+        window.setNavigationBarContrastEnforced(false);
+        final android.view.WindowInsetsController controller = window.getInsetsController();
+        if (controller != null) {
+            final int flags = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(
+                    getResources().getBoolean(R.bool.expressive_light_bars) ? flags : 0, flags);
+        }
+        final View content = findViewById(android.R.id.content);
+        final android.graphics.drawable.LayerDrawable bars =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {
+                        new ColorDrawable(color), new ColorDrawable(color) });
+        bars.setLayerGravity(0, android.view.Gravity.TOP | android.view.Gravity.FILL_HORIZONTAL);
+        bars.setLayerGravity(1, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
+        bars.setLayerHeight(0, 0);
+        bars.setLayerHeight(1, 0);
+        content.setBackground(bars);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
+            final androidx.core.graphics.Insets system = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            final androidx.core.graphics.Insets ime = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.ime());
+            bars.setLayerHeight(0, system.top);
+            bars.setLayerHeight(1, system.bottom);
+            // Updating layer sizes requires bounds recalculation even when the view is unchanged.
+            final android.graphics.Rect bounds = new android.graphics.Rect(bars.getBounds());
+            bars.setBounds(0, 0, 0, 0);
+            bars.setBounds(bounds);
+            view.setPadding(system.left, system.top, system.right,
+                    Math.max(system.bottom, ime.bottom));
+            view.invalidate();
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(content);
+    }
+
     private void updateStatusBarColor() {
-        if (mScroller == null || !CompatUtils.isLollipopCompatible()) {
-            return;
-        }
-        final int desiredStatusBarColor;
-        // Only use a custom status bar color if QuickContacts touches the top of the viewport.
-        if (mScroller.getScrollNeededToBeFullScreen() <= 0) {
-            desiredStatusBarColor = mStatusBarColor;
-        } else {
-            desiredStatusBarColor = Color.TRANSPARENT;
-        }
-        // Animate to the new color.
-        final ObjectAnimator animation =
-                ObjectAnimator.ofInt(
-                        getWindow(),
-                        "statusBarColor",
-                        getWindow().getStatusBarColor(),
-                        desiredStatusBarColor);
-        animation.setDuration(ANIMATION_STATUS_BAR_COLOR_CHANGE_DURATION);
-        animation.setEvaluator(new ArgbEvaluator());
-        animation.start();
+        // Keep the detail surface consistent when scrolling or changing contact.
+        getWindow().setStatusBarColor(getColor(R.color.background_primary));
     }
 
     private int colorFromBitmap(Bitmap bitmap) {
