@@ -566,7 +566,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
     <!-- Style for item in navigation drawer -->
     <style name="DrawerItemStyle">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">@dimen/drawer_item_fixed_height</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:layout_gravity">center_vertical</item>
         <item name="android:background">@drawable/drawer_item_background</item>
         <item name="android:orientation">horizontal</item>
@@ -588,40 +589,40 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
 
     <!-- Style for primary item text in navigation drawer -->
     <style name="DrawerItemTextStyle" parent="DrawerTextStyle">
-        <item name="android:textColor">@color/primary_text_color</item>
+        <item name="android:textColor">@color/expressive_heading</item>
         <item name="android:layout_width">0dip</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:textAlignment">viewStart</item>
-        <item name="android:layout_marginStart">@dimen/drawer_item_text_margin</item>
-        <item name="android:layout_marginEnd">@dimen/drawer_item_text_margin</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
     </style>
 
     <style name="DrawerTextStyle">
         <item name="android:fontFamily" tools:ignore="NewApi">sans-serif-medium</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:layout_gravity">center_vertical</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
     </style>
 
     <style name="DrawerItemTextActiveStyle">
-        <item name="android:textColor">@color/primary_color</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/expressive_accent</item>
+        <item name="android:textStyle">normal</item>
     </style>
 
     <style name="DrawerItemTextInactiveStyle">
-        <item name="android:textColor">@color/quantum_black_text</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/expressive_heading</item>
+        <item name="android:textStyle">normal</item>
     </style>
 
     <style name="DrawerHeaderTextStyle" parent="DrawerTextStyle">
         <item name="android:layout_gravity">center_vertical|start</item>
         <item name="android:paddingTop">12dp</item>
         <item name="android:paddingBottom">12dp</item>
-        <item name="android:textColor">@color/quantum_black_secondary_text</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/expressive_secondary</item>
+        <item name="android:textSize">13sp</item>
     </style>
 
     <style name="DrawerBadgeStyle" parent="DrawerHeaderTextStyle">
@@ -638,7 +639,7 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
     </style>
 
     <style name="DrawerSecondLineSummaryTextStyle" parent="DrawerItemTextStyle">
-        <item name="android:textColor">@color/quantum_black_secondary_text</item>
+        <item name="android:textColor">@color/expressive_secondary</item>
         <item name="android:layout_width">match_parent</item>
     </style>
     <style name="ExpressivePreferencesActionBar" parent="@style/ContactsActionBarStyleAppCompat">
