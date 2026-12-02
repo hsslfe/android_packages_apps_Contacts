@@ -358,6 +358,9 @@ public class ActionBarAdapter implements OnCloseListener {
             // Pass the mask here to preserve other flags that we're not interested here.
             mActionBar.setDisplayOptions(newFlags, MASK);
         }
+        if (mToolbar.getNavigationIcon() != null) {
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
     }
 
     private void update(boolean skipAnimation) {
@@ -373,6 +376,7 @@ public class ActionBarAdapter implements OnCloseListener {
 
         // Update toolbar and status bar color.
         mToolBarFrame.setBackgroundColor(MaterialColorMapUtils.getToolBarColor(mActivity));
+        mToolbar.setTitleTextColor(getToolbarForeground());
         updateStatusBarColor(isSelectionModeChanging && !isSearchModeChanging);
 
         // When skipAnimation=true, it is possible that we will switch from search mode
@@ -465,8 +469,7 @@ public class ActionBarAdapter implements OnCloseListener {
                                 iconColor = mActivity.getResources().getColor(
                                         R.color.actionbar_color_grey_solid);
                             } else {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_text_color);
+                                iconColor = getToolbarForeground();
                             }
                             overflow.setImageTintList(ColorStateList.valueOf(iconColor));
                         }
@@ -492,6 +495,12 @@ public class ActionBarAdapter implements OnCloseListener {
                 (TextView) mSelectionContainer.findViewById(R.id.selection_count_text);
         textView.setVisibility(View.VISIBLE);
         textView.setText(title);
+    }
+
+    private int getToolbarForeground() {
+        return mActivity.getColor(mActivity instanceof PeopleActivity
+                && !((PeopleActivity) mActivity).isGroupView()
+                ? R.color.expressive_heading : R.color.actionbar_text_color);
     }
 
     private void updateStatusBarColor(boolean shouldAnimate) {

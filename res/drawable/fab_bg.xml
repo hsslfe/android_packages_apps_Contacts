@@ -4,6 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
+    android:shape="rectangle">
     <solid android:color="@color/fab_color"/>
+    <corners android:radius="20dp"/>
 </shape>

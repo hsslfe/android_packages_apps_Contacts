@@ -49,8 +49,8 @@
     <!-- Color of the selected tab underline -->
     <color name="contacts_accent_color">@*android:color/system_neutral1_0</color>
 
-    <color name="floating_action_button_icon_color">@color/contacts_accent_color</color>
-    <color name="fab_color">@android:color/system_accent1_600</color>
+    <color name="floating_action_button_icon_color">@android:color/system_accent1_900</color>
+    <color name="fab_color">@android:color/system_accent1_100</color>
 
     <!-- Horizontal separator line should be 12% dark in the light theme. -->
     <color name="divider_line_color_light">@*android:color/transparent</color>
@@ -59,7 +59,7 @@
     <color name="expanding_entry_card_button_text_color">@android:color/black</color>
 
     <!-- Background color for an ExpandingEntryCard -->
-    <color name="expanding_entry_card_background_color">#ffffff</color>
+    <color name="expanding_entry_card_background_color">@android:color/system_neutral1_100</color>
 
     <!-- Color of the margin for cards -->
     <color name="card_margin_color">#f4f4f4</color>
@@ -86,7 +86,7 @@
     <color name="disabled_contact_list_name_text">#4D000000</color>
 
     <!-- Color of background of all empty states. -->
-    <color name="empty_state_background">#efefef</color>
+    <color name="empty_state_background">@color/background_primary</color>
 
     <!-- Color of ripples used for views with dark backgrounds -->
     <color name="ripple_material_dark">#a0ffffff</color>
@@ -196,8 +196,8 @@
     <color name="search_shortcut_icon_color">@color/dialtacts_theme_color</color>
 
     <!-- Color of the background of the contact detail and editor pages -->
-    <color name="background_primary">@*android:color/system_neutral1_50</color>
-    <color name="contact_all_list_background_color">@*android:color/system_neutral1_0</color>
+    <color name="background_primary">#FFFFFF</color>
+    <color name="contact_all_list_background_color">#FFFFFF</color>
 
     <!-- Text color used for character counter when the max limit has been exceeded -->
     <color name="call_subject_limit_exceeded">#d1041c</color>
@@ -247,4 +247,13 @@
     <!-- Highlight color used in places such as ripples -->
     <color name="control_highlight_color">#1A000000</color>
 
+    <color name="expressive_surface">@android:color/system_neutral1_100</color>
+    <color name="expressive_highlight">@android:color/system_accent2_100</color>
+    <color name="expressive_heading">#19181D</color>
+    <color name="expressive_secondary">#514F57</color>
+    <color name="expressive_accent">@android:color/system_accent1_600</color>
+    <color name="expressive_art_container">@android:color/system_accent1_100</color>
+    <color name="expressive_art_icon">@android:color/system_accent1_800</color>
+    <color name="expressive_ripple">#24000000</color>
+    <bool name="expressive_light_bars">true</bool>
 </resources>

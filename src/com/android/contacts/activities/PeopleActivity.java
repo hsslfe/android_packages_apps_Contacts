@@ -370,6 +370,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         // Set up the action bar.
         mToolbar = getView(R.id.toolbar);
         setSupportActionBar(mToolbar);
+        mToolbar.setTitleTextColor(getColor(R.color.expressive_heading));
 
         // Add shadow under toolbar.
         ViewUtil.addRectangularOutlineProvider(findViewById(R.id.toolbar_parent), getResources());
@@ -379,6 +380,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mDrawerFragment = (DrawerFragment) getFragmentManager().findFragmentById(R.id.drawer);
         mToggle = new ContactsActionBarDrawerToggle(this, mDrawerLayout, mToolbar,
                 R.string.navigation_drawer_open, R.string.navigation_drawer_close);
+        mToggle.getDrawerArrowDrawable().setColor(getColor(R.color.expressive_heading));
         mDrawerLayout.setDrawerListener(mToggle);
         // Set fallback handler for when drawer is disabled.
         mToggle.setToolbarNavigationClickListener(new View.OnClickListener() {
@@ -654,6 +656,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         }
         mDrawerLayout.invalidate();
         getWindow().setStatusBarColor(Color.TRANSPARENT);
+        final android.view.WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            final int flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            controller.setSystemBarsAppearance(!isGroupView()
+                    && getResources().getBoolean(R.bool.expressive_light_bars) ? flag : 0, flag);
+        }
     }
 
     @Override
@@ -1041,8 +1049,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     // Reset toolbar and status bar color to Contacts theme color.
     private void resetToolBarStatusBarColor() {
         findViewById(R.id.toolbar_frame).setBackgroundColor(
-                ContextCompat.getColor(this, R.color.primary_color));
-        updateStatusBarBackground(ContextCompat.getColor(this, R.color.primary_color_dark));
+                ContextCompat.getColor(this, R.color.background_primary));
+        updateStatusBarBackground(ContextCompat.getColor(this, R.color.background_primary));
     }
 
     protected DefaultContactBrowseListFragment getListFragment() {
