@@ -606,4 +606,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
         <item name="android:textColor">@color/quantum_black_secondary_text</item>
         <item name="android:layout_width">match_parent</item>
     </style>
+    <style name="ExpressiveContactsToolbarOverlay" parent="ThemeOverlay.AppCompat.Light">
+        <item name="colorControlNormal">@color/expressive_heading</item>
+        <item name="android:textColorPrimary">@color/expressive_heading</item>
+    </style>
 </resources>

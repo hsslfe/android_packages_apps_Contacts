@@ -1077,7 +1077,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             if (icon != null && !isSearchOrSelectionMode) {
                 icon.mutate()
                         .setColorFilter(
-                                ContextCompat.getColor(getContext(), R.color.actionbar_icon_color),
+                                ContextCompat.getColor(getContext(), R.color.expressive_heading),
                                 PorterDuff.Mode.SRC_ATOP);
             }
         }
