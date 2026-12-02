@@ -41,6 +41,11 @@ import java.util.List;
  */
 public class DefaultContactListAdapter extends ContactListAdapter {
 
+    private boolean usesHomeTabs() {
+        final ContactListFilter filter = getFilter();
+        return filter != null && filter.isContactsFilterType();
+    }
+
     public static final char SNIPPET_START_MATCH = '[';
     public static final char SNIPPET_END_MATCH = ']';
 
@@ -52,7 +57,7 @@ public class DefaultContactListAdapter extends ContactListAdapter {
     @Override
     public void configureLoader(CursorLoader loader, long directoryId) {
         if (loader instanceof FavoritesAndContactsLoader) {
-            ((FavoritesAndContactsLoader) loader).setLoadFavorites(shouldIncludeFavorites());
+            ((FavoritesAndContactsLoader) loader).setLoadFavorites(!usesHomeTabs() && shouldIncludeFavorites());
         }
 
         String sortOrder = null;
@@ -84,6 +89,8 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 appendSearchParameters(builder, query, directoryId);
                 loader.setUri(builder.build());
                 loader.setProjection(getProjection(true));
+                loader.setSelection(null);
+                loader.setSelectionArgs(null);
                 sortOrder = Contacts.SORT_KEY_PRIMARY;
             }
         } else {
@@ -111,6 +118,11 @@ public class DefaultContactListAdapter extends ContactListAdapter {
             } else {
                 sortOrder += ", " + Contacts.SORT_KEY_ALTERNATIVE;
             }
+        }
+        // Keep starred contacts at the top of the unified home list. A single
+        // provider query preserves account/custom filtering and avoids duplicates.
+        if (usesHomeTabs() && !isSearchMode() && directoryId == Directory.DEFAULT) {
+            sortOrder = Contacts.STARRED + " DESC, " + sortOrder;
         }
         loader.setSortOrder(sortOrder);
     }
@@ -236,6 +248,7 @@ public class DefaultContactListAdapter extends ContactListAdapter {
     protected void bindView(View itemView, int partition, Cursor cursor, int position) {
         super.bindView(itemView, partition, cursor, position);
         final ContactListItemView view = (ContactListItemView)itemView;
+        final int starred = cursor.getColumnIndex(Contacts.STARRED);
 
         view.setHighlightedPrefix(isSearchMode() ? getUpperCaseQueryString() : null);
 
@@ -244,6 +257,11 @@ public class DefaultContactListAdapter extends ContactListAdapter {
         }
 
         bindSectionHeaderAndDivider(view, position, cursor);
+        if (usesHomeTabs()) {
+            // The pinned current-letter chip owns this gutter on the home list.
+            view.setSectionHeader(null);
+        }
+        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0);
 
         if (isQuickContactEnabled()) {
             bindQuickContact(view, partition, cursor, ContactQuery.CONTACT_PHOTO_ID,

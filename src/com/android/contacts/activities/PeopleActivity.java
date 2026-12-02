@@ -30,6 +30,9 @@ import android.content.IntentFilter;
 import android.content.SyncStatusObserver;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -313,6 +316,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         @Override
         public void onDrawerClosed(View view) {
             super.onDrawerClosed(view);
+            if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
             invalidateOptionsMenu();
         }
 
@@ -366,10 +370,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mContactListFilterController.checkFilterValidity(false);
 
         super.setContentView(R.layout.contacts_drawer_activity);
+        configureNavigationBar();
 
         // Set up the action bar.
         mToolbar = getView(R.id.toolbar);
         setSupportActionBar(mToolbar);
+        mToolbar.setTitleTextColor(getColor(R.color.expressive_heading));
 
         // Add shadow under toolbar.
         ViewUtil.addRectangularOutlineProvider(findViewById(R.id.toolbar_parent), getResources());
@@ -379,11 +385,24 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mDrawerFragment = (DrawerFragment) getFragmentManager().findFragmentById(R.id.drawer);
         mToggle = new ContactsActionBarDrawerToggle(this, mDrawerLayout, mToolbar,
                 R.string.navigation_drawer_open, R.string.navigation_drawer_close);
+        mToggle.getDrawerArrowDrawable().setColor(getColor(R.color.expressive_heading));
         mDrawerLayout.setDrawerListener(mToggle);
         // Set fallback handler for when drawer is disabled.
         mToggle.setToolbarNavigationClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                onBackPressed();
+            }
+        });
+
+        mToolbar.setNavigationOnClickListener(v -> {
+            if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+                closeDrawer();
+            } else if (mToggle.isDrawerIndicatorEnabled()) {
+                if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) closeDrawer();
+                else if (mDrawerLayout.getDrawerLockMode(GravityCompat.START)
+                        != DrawerLayout.LOCK_MODE_LOCKED_CLOSED) openExpressiveDrawer();
+            } else {
                 onBackPressed();
             }
         });
@@ -418,7 +437,39 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (Log.isLoggable(Constants.PERFORMANCE_TAG, Log.DEBUG)) {
             Log.d(Constants.PERFORMANCE_TAG, "PeopleActivity.onCreate finish");
         }
-        getWindow().setBackgroundDrawable(null);
+    }
+
+    /**
+     * Keep scrolling content out of the gesture area on edge-to-edge releases.
+     * The outer surface owns only the bottom navigation inset; DrawerLayout
+     * continues to handle the status bar, cutouts and the remaining IME inset.
+     */
+    private void configureNavigationBar() {
+        final int surface = getColor(R.color.background_primary);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
+        getWindow().setNavigationBarColor(surface);
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            final WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                final int light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(
+                        getResources().getBoolean(R.bool.expressive_light_bars) ? light : 0,
+                        light);
+            }
+            final View root = findViewById(R.id.contacts_navigation_inset_root);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                final int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                if (view.getPaddingBottom() != bottom) {
+                    view.setPadding(0, 0, 0, bottom);
+                }
+                // Do not let the drawer apply the same bottom inset a second time.
+                return insets.inset(0, 0, 0, bottom);
+            });
+            root.requestApplyInsets();
+        }
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
@@ -654,6 +705,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         }
         mDrawerLayout.invalidate();
         getWindow().setStatusBarColor(Color.TRANSPARENT);
+        final android.view.WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            final int flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
+            controller.setSystemBarsAppearance(!isGroupView()
+                    && getResources().getBoolean(R.bool.expressive_light_bars) ? flag : 0, flag);
+        }
     }
 
     @Override
@@ -1041,8 +1098,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     // Reset toolbar and status bar color to Contacts theme color.
     private void resetToolBarStatusBarColor() {
         findViewById(R.id.toolbar_frame).setBackgroundColor(
-                ContextCompat.getColor(this, R.color.primary_color));
-        updateStatusBarBackground(ContextCompat.getColor(this, R.color.primary_color_dark));
+                ContextCompat.getColor(this, R.color.background_primary));
+        updateStatusBarBackground(ContextCompat.getColor(this, R.color.background_primary));
     }
 
     protected DefaultContactBrowseListFragment getListFragment() {
@@ -1107,6 +1164,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         mToggle.syncState();
+        if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
     }
 
     @Override
@@ -1286,6 +1344,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 TAG_SECOND_LEVEL, FragmentManager.POP_BACK_STACK_INCLUSIVE);
         mMembersFragment = null;
         resetToolBarStatusBarColor();
+    }
+
+    public void openExpressiveDrawer() {
+        mDrawerLayout.openDrawer(GravityCompat.START);
     }
 
     public void closeDrawer() {

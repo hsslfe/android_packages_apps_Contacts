@@ -78,6 +78,16 @@ public class ActionBarAdapter implements OnCloseListener {
 
     private boolean mSelectionMode;
     private boolean mSearchMode;
+    private boolean mExpressiveSearchCollapsed;
+
+    public void setExpressiveSearchCollapsed(boolean collapsed) {
+        mExpressiveSearchCollapsed = collapsed;
+        if (!mSearchMode && !mSelectionMode) {
+            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setNavigationContentDescription(R.string.navigation_drawer_open);
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
+    }
     private String mQueryString;
 
     private EditText mSearchView;
@@ -149,7 +159,7 @@ public class ActionBarAdapter implements OnCloseListener {
         mSearchContainer.setVisibility(View.VISIBLE);
         mToolbar.addView(mSearchContainer);
         mSearchContainer.setBackgroundColor(mActivity.getResources().getColor(
-                R.color.searchbox_background_color));
+                R.color.background_primary));
         mSearchView = (EditText) mSearchContainer.findViewById(R.id.search_view);
         mSearchView.setHint(mActivity.getString(mSearchHintResId));
         mSearchView.addTextChangedListener(new SearchTextWatcher());
@@ -333,9 +343,24 @@ public class ActionBarAdapter implements OnCloseListener {
         }
         if (!isSearchOrSelectionMode) {
             newFlags |= ActionBar.DISPLAY_SHOW_TITLE;
-            mToolbar.setContentInsetsRelative(mMaxToolbarContentInsetStart,
-                    mToolbar.getContentInsetEnd());
-            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setContentInsetsRelative(0, mToolbar.getContentInsetEnd());
+            setExpressiveSearchCollapsed(mExpressiveSearchCollapsed);
+            // Keep the navigation button's touch target, remove extra title inset.
+            mToolbar.setContentInsetStartWithNavigation(0);
+            mToolbar.setTitleMarginStart(0);
+            final int touchSize = Math.round(48 * mActivity.getResources().getDisplayMetrics().density);
+            for (int i = 0; i < mToolbar.getChildCount(); i++) {
+                final View child = mToolbar.getChildAt(i);
+                if (child instanceof ImageButton && android.text.TextUtils.equals(
+                        child.getContentDescription(), mToolbar.getNavigationContentDescription())) {
+                    final ViewGroup.LayoutParams lp = child.getLayoutParams();
+                    if (lp.width != touchSize) {
+                        lp.width = touchSize;
+                        child.setLayoutParams(lp);
+                    }
+                    break;
+                }
+            }
         } else {
             mToolbar.setNavigationIcon(null);
         }
@@ -358,6 +383,9 @@ public class ActionBarAdapter implements OnCloseListener {
             // Pass the mask here to preserve other flags that we're not interested here.
             mActionBar.setDisplayOptions(newFlags, MASK);
         }
+        if (mToolbar.getNavigationIcon() != null) {
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
     }
 
     private void update(boolean skipAnimation) {
@@ -372,7 +400,10 @@ public class ActionBarAdapter implements OnCloseListener {
         final boolean isTabHeightChanging = isSearchModeChanging || isSelectionModeChanging;
 
         // Update toolbar and status bar color.
-        mToolBarFrame.setBackgroundColor(MaterialColorMapUtils.getToolBarColor(mActivity));
+        mToolBarFrame.setBackgroundColor(mSelectionMode
+                ? mActivity.getColor(R.color.contextual_selection_bar_color)
+                : MaterialColorMapUtils.getToolBarColor(mActivity));
+        mToolbar.setTitleTextColor(getToolbarForeground());
         updateStatusBarColor(isSelectionModeChanging && !isSearchModeChanging);
 
         // When skipAnimation=true, it is possible that we will switch from search mode
@@ -460,15 +491,12 @@ public class ActionBarAdapter implements OnCloseListener {
                             final ImageView overflow = (ImageView) view;
 
                             // Update the overflow image color.
-                            final int iconColor;
-                            if (mSelectionMode) {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_color_grey_solid);
-                            } else {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_text_color);
-                            }
+                            final int iconColor = getToolbarForeground();
                             overflow.setImageTintList(ColorStateList.valueOf(iconColor));
+                            // Do not replay the overflow button ripple behind the popup.
+                            if (overflow.getBackground() instanceof android.graphics.drawable.RippleDrawable) {
+                                overflow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                            }
                         }
 
                         // We're done, remove the listener.
@@ -492,6 +520,13 @@ public class ActionBarAdapter implements OnCloseListener {
                 (TextView) mSelectionContainer.findViewById(R.id.selection_count_text);
         textView.setVisibility(View.VISIBLE);
         textView.setText(title);
+    }
+
+    private int getToolbarForeground() {
+        if (mSelectionMode) return mActivity.getColor(R.color.expressive_heading);
+        return mActivity.getColor(mActivity instanceof PeopleActivity
+                && !((PeopleActivity) mActivity).isGroupView()
+                ? R.color.expressive_heading : R.color.actionbar_text_color);
     }
 
     private void updateStatusBarColor(boolean shouldAnimate) {

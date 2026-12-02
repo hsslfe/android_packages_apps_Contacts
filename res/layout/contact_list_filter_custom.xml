@@ -25,15 +25,10 @@
         android:layout_width="match_parent"
         android:layout_height="0dip"
         android:layout_weight="1"
-        android:overScrollMode="always" />
+        android:overScrollMode="ifContentScrolls"
+        android:paddingTop="8dp"
+        android:divider="@null"
+        android:clipToPadding="false" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dip"
-        android:layout_marginLeft="16dip"
-        android:layout_marginRight="16dip"
-        android:layout_marginStart="16dip"
-        android:layout_marginEnd="16dip"
-        android:background="?android:attr/dividerHorizontal" />
 
 </LinearLayout>

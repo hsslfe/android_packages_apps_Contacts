@@ -24,12 +24,13 @@
 
     <ImageView
         android:id="@+id/empty_group_image"
-        android:layout_width="wrap_content"
-        android:layout_height="@dimen/empty_view_image_height"
-        android:paddingTop="@dimen/empty_group_view_image_padding_top"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="64dp"
         android:scaleType="centerInside"
         android:adjustViewBounds="true"
-        android:src="@drawable/label_empty"/>
+        android:src="@drawable/expressive_contact_illustration"/>
 
     <TextView
         android:id="@+id/empty_group_view_text"
@@ -45,6 +46,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
+        android:layout_marginTop="16dp"
         android:text="@string/menu_addContactsToGroup"
         style="@style/AddContactsButtonStyle"/>
 </LinearLayout>

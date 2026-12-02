@@ -3,12 +3,13 @@
     android:id="@+id/text"
     style="?android:checkedTextViewStyle"
     android:layout_width="match_parent"
-    android:layout_height="?android:listPreferredItemHeight"
+    android:layout_height="64dp"
+    android:background="@drawable/expressive_filter_card"
     android:drawableEnd="?android:listChoiceIndicatorMultiple"
     android:enabled="false"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingEnd="@dimen/activity_horizontal_margin"
-    android:paddingStart="@dimen/activity_horizontal_margin"
+    android:paddingEnd="24dp"
+    android:paddingStart="24dp"
     android:textAppearance="?android:textAppearanceListItem"
-    android:textColor="@color/contact_list_name_text_color"/>
+    android:textColor="@color/expressive_secondary"/>

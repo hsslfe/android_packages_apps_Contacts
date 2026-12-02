@@ -20,9 +20,10 @@
     android:descendantFocusability="blocksDescendants"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="@dimen/contact_filter_left_margin"
-    android:paddingEnd="@dimen/contact_filter_right_margin"
-    android:minHeight="@dimen/contact_filter_item_min_height"
+    android:background="@drawable/expressive_filter_card"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:minHeight="72dp"
     android:gravity="center_vertical">
 
     <ImageView
@@ -45,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceListItem"
-            android:textColor="@color/account_filter_text_color"
+            android:textColor="@color/expressive_heading"
             android:singleLine="true"
             android:ellipsize="end"/>
 
@@ -55,7 +56,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textAppearance="?android:attr/textAppearanceListItemSecondary"
-            android:textColor="@color/account_filter_text_color"
+            android:textColor="@color/expressive_secondary"
             android:singleLine="true"
             android:ellipsize="end"/>
     </LinearLayout>
@@ -63,6 +64,7 @@
     <RadioButton
         android:id="@+id/radioButton"
         android:clickable="false"
+        android:buttonTint="@color/expressive_filter_control"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end|center_vertical" />

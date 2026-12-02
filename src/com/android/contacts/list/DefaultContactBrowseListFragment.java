@@ -104,8 +104,66 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private static final String KEY_SEARCH_RESULT_CLICKED = "search_result_clicked";
 
     private static final int ACTIVITY_REQUEST_CODE_SHARE = 0;
+    private static final int ACTIVITY_REQUEST_CODE_DISPLAY_FILTER = 74;
 
     private View mSearchHeaderView;
+    private View mExpressiveIntro;
+    private View mExpressiveSearch;
+    private boolean mExpressiveSearchCollapsed;
+    private final Rect mExpressiveSearchBounds = new Rect();
+
+    public void restoreExpressiveSearchIcon() {
+        if (isExpressiveSearchCollapsed() && mActivity != null && !mActivity.isInSecondLevel()) {
+            mActionBarAdapter.setExpressiveSearchCollapsed(true);
+        }
+    }
+
+    public boolean isExpressiveSearchCollapsed() {
+        return mExpressiveSearchCollapsed && mActionBarAdapter != null
+                && !mActionBarAdapter.isSearchMode() && !mActionBarAdapter.isSelectionMode();
+    }
+
+    @Override
+    public void onScroll(android.widget.AbsListView view, int firstVisibleItem,
+            int visibleItemCount, int totalItemCount) {
+        super.onScroll(view, firstVisibleItem, visibleItemCount, totalItemCount);
+        updateCollapsedSearch();
+    }
+
+    private void updateCollapsedSearch() {
+        if (mExpressiveSearch == null || mActivity == null || mActionBarAdapter == null
+                || getListView() == null || mActivity.isInSecondLevel()) return;
+        final boolean normal = !mActionBarAdapter.isSearchMode()
+                && !mActionBarAdapter.isSelectionMode();
+        final boolean collapsed = normal && getListView().getChildCount() > 0
+                && (!mExpressiveSearch.isAttachedToWindow()
+                        || !mExpressiveSearch.isShown()
+                        || !mExpressiveSearch.getGlobalVisibleRect(mExpressiveSearchBounds));
+        if (collapsed != mExpressiveSearchCollapsed) {
+            mExpressiveSearchCollapsed = collapsed;
+            mActionBarAdapter.setExpressiveSearchCollapsed(collapsed);
+            mActivity.invalidateOptionsMenu();
+        }
+    }
+    private android.widget.TextView mTabEmpty;
+    private int mVisibleContactCount;
+
+    private boolean usesHomeTabs() {
+        return getFilter() != null && getFilter().isContactsFilterType();
+    }
+
+    private void updateExpressiveHome() {
+        if (mExpressiveIntro == null) return;
+        final boolean searching = isSearchMode() || (mActionBarAdapter != null
+                && (mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode()));
+        mExpressiveIntro.setVisibility(searching ? View.GONE : View.VISIBLE);
+        mTabEmpty.setVisibility(usesHomeTabs() && !searching && mVisibleContactCount == 0
+                ? View.VISIBLE : View.GONE);
+        mTabEmpty.setText(R.string.expressive_no_contacts);
+        getListView().setFastScrollAlwaysVisible(false);
+        getListView().setFastScrollEnabled(false);
+        getListView().setVerticalScrollBarEnabled(false);
+    }
     private View mSearchProgress;
     private View mEmptyAccountView;
     private View mEmptyHomeView;
@@ -242,7 +300,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
                 private void setQueryTextToFragment(String query) {
                     setQueryString(query, true);
-                    setVisibleScrollbarEnabled(!isSearchMode());
+                    setVisibleScrollbarEnabled(false);
+                    updateExpressiveHome();
                 }
 
                 @Override
@@ -265,8 +324,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         // Don't use a QuickContactBadge. Just use a regular ImageView. Using a QuickContactBadge
         // inside the ListView prevents us from using MODE_FULLY_EXPANDED and messes up ripples.
         setQuickContactEnabled(false);
-        setSectionHeaderDisplayEnabled(true);
-        setVisibleScrollbarEnabled(true);
+        setSectionHeaderDisplayEnabled(false);
+        setVisibleScrollbarEnabled(false);
         setDisplayDirectoryHeader(false);
         setHasOptionsMenu(true);
     }
@@ -293,9 +352,11 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     public void onLoadFinished(Loader<Cursor> loader, Cursor data) {
         if (loader.getId() == Directory.DEFAULT) {
-            bindListHeader(data == null ? 0 : data.getCount());
+            mVisibleContactCount = data == null ? 0 : data.getCount();
+            bindListHeader(mVisibleContactCount);
         }
         super.onLoadFinished(loader, data);
+        updateExpressiveHome();
         if (!isSearchMode()) {
             maybeShowHamburgerFeatureHighlight();
         }
@@ -328,6 +389,12 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         final ContactListFilter filter = getFilter();
         // If the phone has at least one Google account whose sync status is unsyncable or pending
         // or active, we have to make mAccountFilterContainer visible.
+        if (!isSearchMode() && usesHomeTabs() && numberOfContacts == 0) {
+            // Keep the tab controls reachable even when one tab has no entries.
+            makeViewVisible(mAccountFilterContainer);
+            hideHeaderAndAddPadding(getContext(), getListView(), mAccountFilterContainer);
+            return;
+        }
         if (!isSearchMode() && numberOfContacts <= 0 && shouldShowEmptyView(filter)) {
             if (filter != null && filter.isContactsFilterType()) {
                 makeViewVisible(mEmptyHomeView);
@@ -423,7 +490,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     protected ContactListAdapter createListAdapter() {
         DefaultContactListAdapter adapter = new DefaultContactListAdapter(getContext());
-        adapter.setSectionHeaderDisplayEnabled(isSectionHeaderDisplayEnabled());
+        adapter.setSectionHeaderDisplayEnabled(false);
         adapter.setDisplayPhotos(true);
         adapter.setPhotoPosition(
                 ContactListItemView.getDefaultPhotoPosition(/* opposite= */ false));
@@ -453,18 +520,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private View getEmptyHomeView(LayoutInflater inflater) {
         final View emptyHomeView = inflater.inflate(R.layout.empty_home_view, null);
-        // Set image margins.
-        final ImageView image = (ImageView) emptyHomeView.findViewById(R.id.empty_home_image);
-        final LayoutParams params = (LayoutParams) image.getLayoutParams();
-        final int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        final int marginTop =
-                screenHeight / 2
-                        - getResources()
-                                .getDimensionPixelSize(R.dimen.empty_home_view_image_offset);
-        params.setMargins(0, marginTop, 0, 0);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        image.setLayoutParams(params);
-
         // Set up add contact button.
         final Button addContactButton =
                 (Button) emptyHomeView.findViewById(R.id.add_contact_button);
@@ -474,18 +529,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private View getEmptyAccountView(LayoutInflater inflater) {
         final View emptyAccountView = inflater.inflate(R.layout.empty_account_view, null);
-        // Set image margins.
-        final ImageView image = (ImageView) emptyAccountView.findViewById(R.id.empty_account_image);
-        final LayoutParams params = (LayoutParams) image.getLayoutParams();
-        final int height = getResources().getDisplayMetrics().heightPixels;
-        final int divisor =
-                getResources().getInteger(R.integer.empty_account_view_image_margin_divisor);
-        final int offset =
-                getResources().getDimensionPixelSize(R.dimen.empty_account_view_image_offset);
-        params.setMargins(0, height / divisor + offset, 0, 0);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        image.setLayoutParams(params);
-
         // Set up add contact button.
         final Button addContactButton =
                 (Button) emptyAccountView.findViewById(R.id.add_contact_button);
@@ -496,6 +539,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        setSectionHeaderDisplayEnabled(false);
         mIsRecreatedInstance = (savedState != null);
         mContactListFilterController = ContactListFilterController.getInstance(getContext());
         mContactListFilterController.addListener(this);
@@ -518,8 +562,19 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         // Putting the header view inside a container will allow us to make
         // it invisible later. See checkHeaderViewVisibility()
-        final FrameLayout headerContainer = new FrameLayout(inflater.getContext());
-        mSearchHeaderView = inflater.inflate(R.layout.search_header, null, false);
+        // Retain the original single non-selectable header for cursor position mapping.
+        final android.widget.LinearLayout headerContainer =
+                new android.widget.LinearLayout(inflater.getContext());
+        headerContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+        mExpressiveIntro = inflater.inflate(R.layout.expressive_intro, headerContainer, false);
+        headerContainer.addView(mExpressiveIntro);
+        mExpressiveSearch = mExpressiveIntro.findViewById(R.id.expressive_search_pill);
+        mExpressiveSearch.setOnClickListener(v -> {
+            if (mActionBarAdapter != null) mActionBarAdapter.setSearchMode(true);
+        });
+        mTabEmpty = mExpressiveIntro.findViewById(R.id.expressive_tab_empty);
+
+        mSearchHeaderView = inflater.inflate(R.layout.search_header, headerContainer, false);
         headerContainer.addView(mSearchHeaderView);
         getListView().addHeaderView(headerContainer, null, false);
         checkHeaderViewVisibility();
@@ -780,7 +835,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         }
 
         setQueryString(mActionBarAdapter.getQueryString(), true);
-        setVisibleScrollbarEnabled(!isSearchMode());
+        setVisibleScrollbarEnabled(false);
+        updateExpressiveHome();
     }
 
     private void setDirectorySearchMode() {
@@ -842,6 +898,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     protected void setSearchMode(boolean flag) {
         super.setSearchMode(flag);
+        setSectionHeaderDisplayEnabled(false);
         checkHeaderViewVisibility();
         if (!flag) showSearchProgress(false);
     }
@@ -854,6 +911,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
 
     private void checkHeaderViewVisibility() {
+        updateExpressiveHome();
         // Hide the search header by default.
         if (mSearchHeaderView != null) {
             mSearchHeaderView.setVisibility(View.GONE);
@@ -1072,7 +1130,12 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         final boolean isSearchOrSelectionMode =
                 mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode();
-        makeMenuItemVisible(menu, R.id.menu_search, !isSearchOrSelectionMode);
+        updateExpressiveHome();
+        updateCollapsedSearch();
+        makeMenuItemVisible(menu, R.id.menu_search, isExpressiveSearchCollapsed());
+        makeMenuItemVisible(menu, R.id.menu_expressive_drawer, false);
+        makeMenuItemVisible(menu, R.id.menu_expressive_settings, isExpressiveSearchCollapsed());
+        makeMenuItemVisible(menu, R.id.menu_expressive_display_filter, isExpressiveSearchCollapsed());
 
         final boolean showSelectedContactOptions =
                 mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
@@ -1089,10 +1152,10 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         // Light tint the icons for normal mode, dark tint for search or selection mode.
         for (int i = 0; i < menu.size(); ++i) {
             final Drawable icon = menu.getItem(i).getIcon();
-            if (icon != null && !isSearchOrSelectionMode) {
+            if (icon != null) {
                 icon.mutate()
                         .setColorFilter(
-                                ContextCompat.getColor(getContext(), R.color.actionbar_icon_color),
+                                ContextCompat.getColor(getContext(), R.color.expressive_heading),
                                 PorterDuff.Mode.SRC_ATOP);
             }
         }
@@ -1127,6 +1190,16 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
                 // "UP" icon press -- should be treated as "back".
                 mActivity.onBackPressed();
             }
+            return true;
+        } else if (id == R.id.menu_expressive_drawer) {
+            mActivity.openExpressiveDrawer();
+            return true;
+        } else if (id == R.id.menu_expressive_settings) {
+            mActivity.onOpenSettings();
+            return true;
+        } else if (id == R.id.menu_expressive_display_filter) {
+            AccountFilterUtil.startAccountFilterActivityForResult(this,
+                    ACTIVITY_REQUEST_CODE_DISPLAY_FILTER, getFilter());
             return true;
         } else if (id == R.id.menu_search) {
             if (!mActionBarAdapter.isSelectionMode()) {
@@ -1250,6 +1323,13 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == ACTIVITY_REQUEST_CODE_DISPLAY_FILTER) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                AccountFilterUtil.handleAccountFilterResult(mContactListFilterController,
+                        resultCode, data);
+            }
+            return;
+        }
         switch (requestCode) {
             // TODO: Using the new startActivityWithResultFromFragment API this should not be needed
             // anymore
