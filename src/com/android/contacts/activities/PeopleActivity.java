@@ -313,6 +313,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         @Override
         public void onDrawerClosed(View view) {
             super.onDrawerClosed(view);
+            if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
             invalidateOptionsMenu();
         }
 
@@ -391,7 +392,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         });
 
         mToolbar.setNavigationOnClickListener(v -> {
-            if (!isInSecondLevel() && mContactsListFragment != null
+            if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+                closeDrawer();
+            } else if (!isInSecondLevel() && mContactsListFragment != null
                     && mContactsListFragment.isExpressiveSearchCollapsed()) {
                 mContactsListFragment.getActionBarAdapter().setSearchMode(true);
             } else if (mToggle.isDrawerIndicatorEnabled()) {
@@ -1128,6 +1131,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         mToggle.syncState();
+        if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
     }
 
     @Override
