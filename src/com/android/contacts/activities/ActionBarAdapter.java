@@ -78,6 +78,18 @@ public class ActionBarAdapter implements OnCloseListener {
 
     private boolean mSelectionMode;
     private boolean mSearchMode;
+    private boolean mExpressiveSearchCollapsed;
+
+    public void setExpressiveSearchCollapsed(boolean collapsed) {
+        mExpressiveSearchCollapsed = collapsed;
+        if (!mSearchMode && !mSelectionMode) {
+            mToolbar.setNavigationIcon(collapsed ? R.drawable.quantum_ic_search_vd_theme_24
+                    : R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setNavigationContentDescription(collapsed ? R.string.hint_findContacts
+                    : R.string.navigation_drawer_open);
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
+    }
     private String mQueryString;
 
     private EditText mSearchView;
@@ -335,7 +347,7 @@ public class ActionBarAdapter implements OnCloseListener {
             newFlags |= ActionBar.DISPLAY_SHOW_TITLE;
             mToolbar.setContentInsetsRelative(mMaxToolbarContentInsetStart,
                     mToolbar.getContentInsetEnd());
-            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            setExpressiveSearchCollapsed(mExpressiveSearchCollapsed);
             // Keep the navigation button's touch target, remove extra title inset.
             mToolbar.setContentInsetStartWithNavigation(0);
             mToolbar.setTitleMarginStart(Math.round(4 * mActivity.getResources().getDisplayMetrics().density));
