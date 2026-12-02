@@ -256,7 +256,6 @@ public class DefaultContactListAdapter extends ContactListAdapter {
         super.bindView(itemView, partition, cursor, position);
         final ContactListItemView view = (ContactListItemView)itemView;
         final int starred = cursor.getColumnIndex(Contacts.STARRED);
-        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0);
 
         view.setHighlightedPrefix(isSearchMode() ? getUpperCaseQueryString() : null);
 
@@ -266,9 +265,10 @@ public class DefaultContactListAdapter extends ContactListAdapter {
 
         bindSectionHeaderAndDivider(view, position, cursor);
         if (usesHomeTabs()) {
-            view.setIsSectionHeaderEnabled(false);
+            // The pinned current-letter chip owns this gutter on the home list.
             view.setSectionHeader(null);
         }
+        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0);
 
         if (isQuickContactEnabled()) {
             bindQuickContact(view, partition, cursor, ContactQuery.CONTACT_PHOTO_ID,
