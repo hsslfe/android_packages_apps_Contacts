@@ -929,21 +929,30 @@ public class ContactListItemView extends ViewGroup
     }
 
     private int mExpressiveCardResource;
+    private int mExpressiveCardGutter;
+    private boolean mExpressiveCardRtl;
 
     /** Keep card styling independent of section headers and contact binding. */
     public void setExpressiveCard(boolean favorite) {
         final int resource = favorite ? R.drawable.expressive_favorite_card
                 : R.drawable.expressive_contact_card;
-        if (mExpressiveCardResource == resource && getBackground() != null) {
+        final int gutter = mIsSectionHeaderEnabled ? mHeaderWidth : 0;
+        final boolean rtl = ViewUtil.isViewLayoutRtl(this);
+        if (mExpressiveCardResource == resource && mExpressiveCardGutter == gutter
+                && mExpressiveCardRtl == rtl && getBackground() != null) {
             return;
         }
         final int start = getPaddingStart();
         final int top = getPaddingTop();
         final int end = getPaddingEnd();
         final int bottom = getPaddingBottom();
-        setBackgroundResource(resource);
+        final Drawable card = getContext().getDrawable(resource);
+        setBackground(gutter == 0 ? card : new android.graphics.drawable.InsetDrawable(
+                card, rtl ? 0 : gutter, 0, rtl ? gutter : 0, 0));
         setPaddingRelative(start, top, end, bottom);
         mExpressiveCardResource = resource;
+        mExpressiveCardGutter = gutter;
+        mExpressiveCardRtl = rtl;
     }
 
     protected int getDefaultPhotoViewSize() {
