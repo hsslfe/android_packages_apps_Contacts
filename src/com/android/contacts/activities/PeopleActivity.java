@@ -390,6 +390,19 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             }
         });
 
+        mToolbar.setNavigationOnClickListener(v -> {
+            if (!isInSecondLevel() && mContactsListFragment != null
+                    && mContactsListFragment.isExpressiveSearchCollapsed()) {
+                mContactsListFragment.getActionBarAdapter().setSearchMode(true);
+            } else if (mToggle.isDrawerIndicatorEnabled()) {
+                if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) closeDrawer();
+                else if (mDrawerLayout.getDrawerLockMode(GravityCompat.START)
+                        != DrawerLayout.LOCK_MODE_LOCKED_CLOSED) openExpressiveDrawer();
+            } else {
+                onBackPressed();
+            }
+        });
+
         // Set up navigation mode.
         if (savedState != null) {
             mCurrentView = ContactsView.values()[savedState.getInt(KEY_CONTACTS_VIEW)];
@@ -1294,6 +1307,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 TAG_SECOND_LEVEL, FragmentManager.POP_BACK_STACK_INCLUSIVE);
         mMembersFragment = null;
         resetToolBarStatusBarColor();
+    }
+
+    public void openExpressiveDrawer() {
+        mDrawerLayout.openDrawer(GravityCompat.START);
     }
 
     public void closeDrawer() {
