@@ -83,10 +83,8 @@ public class ActionBarAdapter implements OnCloseListener {
     public void setExpressiveSearchCollapsed(boolean collapsed) {
         mExpressiveSearchCollapsed = collapsed;
         if (!mSearchMode && !mSelectionMode) {
-            mToolbar.setNavigationIcon(collapsed ? R.drawable.quantum_ic_search_vd_theme_24
-                    : R.drawable.quantum_ic_menu_vd_theme_24);
-            mToolbar.setNavigationContentDescription(collapsed ? R.string.hint_findContacts
-                    : R.string.navigation_drawer_open);
+            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setNavigationContentDescription(R.string.navigation_drawer_open);
             mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
         }
     }
@@ -345,12 +343,24 @@ public class ActionBarAdapter implements OnCloseListener {
         }
         if (!isSearchOrSelectionMode) {
             newFlags |= ActionBar.DISPLAY_SHOW_TITLE;
-            mToolbar.setContentInsetsRelative(mMaxToolbarContentInsetStart,
-                    mToolbar.getContentInsetEnd());
+            mToolbar.setContentInsetsRelative(0, mToolbar.getContentInsetEnd());
             setExpressiveSearchCollapsed(mExpressiveSearchCollapsed);
             // Keep the navigation button's touch target, remove extra title inset.
             mToolbar.setContentInsetStartWithNavigation(0);
-            mToolbar.setTitleMarginStart(Math.round(4 * mActivity.getResources().getDisplayMetrics().density));
+            mToolbar.setTitleMarginStart(0);
+            final int touchSize = Math.round(48 * mActivity.getResources().getDisplayMetrics().density);
+            for (int i = 0; i < mToolbar.getChildCount(); i++) {
+                final View child = mToolbar.getChildAt(i);
+                if (child instanceof ImageButton && android.text.TextUtils.equals(
+                        child.getContentDescription(), mToolbar.getNavigationContentDescription())) {
+                    final ViewGroup.LayoutParams lp = child.getLayoutParams();
+                    if (lp.width != touchSize) {
+                        lp.width = touchSize;
+                        child.setLayoutParams(lp);
+                    }
+                    break;
+                }
+            }
         } else {
             mToolbar.setNavigationIcon(null);
         }
@@ -483,6 +493,10 @@ public class ActionBarAdapter implements OnCloseListener {
                             // Update the overflow image color.
                             final int iconColor = getToolbarForeground();
                             overflow.setImageTintList(ColorStateList.valueOf(iconColor));
+                            // Do not replay the overflow button ripple behind the popup.
+                            if (overflow.getBackground() instanceof android.graphics.drawable.RippleDrawable) {
+                                overflow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                            }
                         }
 
                         // We're done, remove the listener.

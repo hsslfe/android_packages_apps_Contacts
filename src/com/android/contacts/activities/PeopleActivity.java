@@ -394,9 +394,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mToolbar.setNavigationOnClickListener(v -> {
             if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
                 closeDrawer();
-            } else if (!isInSecondLevel() && mContactsListFragment != null
-                    && mContactsListFragment.isExpressiveSearchCollapsed()) {
-                mContactsListFragment.getActionBarAdapter().setSearchMode(true);
             } else if (mToggle.isDrawerIndicatorEnabled()) {
                 if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) closeDrawer();
                 else if (mDrawerLayout.getDrawerLockMode(GravityCompat.START)

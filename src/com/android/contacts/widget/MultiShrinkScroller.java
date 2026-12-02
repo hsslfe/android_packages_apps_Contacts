@@ -342,9 +342,11 @@ public class MultiShrinkScroller extends FrameLayout {
             public void run() {
                 if (!mIsTwoPanel) {
                     // We never want the height of the photo view to exceed its width.
-                    mMaximumHeaderHeight = mPhotoViewContainer.getWidth();
-                    mIntermediateHeaderHeight = (int) (mMaximumHeaderHeight
-                            * INTERMEDIATE_HEADER_HEIGHT_RATIO);
+                    final float density = getResources().getDisplayMetrics().density;
+                    mMaximumHeaderHeight = Math.max(mMinimumHeaderHeight,
+                            Math.min(mPhotoViewContainer.getWidth(), Math.round(280 * density)));
+                    mIntermediateHeaderHeight = Math.max(mMinimumHeaderHeight,
+                            Math.min(mMaximumHeaderHeight, Math.round(248 * density)));
                 }
                 mMaximumPortraitHeaderHeight = mIsTwoPanel ? getHeight()
                         : mPhotoViewContainer.getWidth();
@@ -416,10 +418,8 @@ public class MultiShrinkScroller extends FrameLayout {
 
     public void setTitle(String title, boolean isPhoneNumber) {
         mFullNameView.setText(title);
-        mFullNameView.setTextColor(mPhotoView.isBasedOffLetterTile()
-                ? getContext().getColor(R.color.expressive_heading) : Color.WHITE);
-        mPhoneticNameView.setTextColor(mPhotoView.isBasedOffLetterTile()
-                ? getContext().getColor(R.color.expressive_secondary) : Color.WHITE);
+        mFullNameView.setTextColor(getContext().getColor(R.color.expressive_heading));
+        mPhoneticNameView.setTextColor(getContext().getColor(R.color.expressive_secondary));
         mTitleAndPhoneticNameView.post(() -> {
             if (!mIsTwoPanel && mMaximumHeaderHeight > mMinimumHeaderHeight
                     && mMaximumHeaderTextSize > 0 && isAttachedToWindow()) {
@@ -1074,8 +1074,7 @@ public class MultiShrinkScroller extends FrameLayout {
         mTitleAndPhoneticNameView.setPivotY(mMaximumHeaderTextSize / 2);
 
         final int toolbarHeight = mToolbar.getLayoutParams().height;
-        final int expandedHeight = mPhotoView.isBasedOffLetterTile()
-                ? getMaximumScrollableHeaderHeight() : mMaximumHeaderHeight;
+        final int expandedHeight = getMaximumScrollableHeaderHeight();
         mPhotoTouchInterceptOverlay.setClickable(toolbarHeight != mMaximumHeaderHeight);
 
         if (toolbarHeight >= expandedHeight) {
@@ -1136,10 +1135,8 @@ public class MultiShrinkScroller extends FrameLayout {
         int startColumnWidth = mStartColumn == null ? 0 : mStartColumn.getWidth();
 
         final int backInset = getResources().getDimensionPixelSize(R.dimen.expressive_detail_back_size);
-        final int expandedMargin = mPhotoView.isBasedOffLetterTile()
-                ? Math.max(mMaximumTitleMargin,
-                        (mPhotoViewContainer.getWidth() - mTitleAndPhoneticNameView.getWidth()) / 2)
-                : mMaximumTitleMargin;
+        final int expandedMargin = Math.max(mMaximumTitleMargin,
+                (mPhotoViewContainer.getWidth() - mTitleAndPhoneticNameView.getWidth()) / 2);
         titleLayoutParams.setMarginStart((int) ((mCollapsedTitleStartMargin + backInset) * (1 - x)
                 + expandedMargin * x) + startColumnWidth);
         // How offset the title should be from the bottom of the toolbar
@@ -1164,73 +1161,10 @@ public class MultiShrinkScroller extends FrameLayout {
         // drawable used, the photo view may or may not use this tint.
         mPhotoView.setTint(mHeaderTintColor);
 
-        if (mIsTwoPanel && !mPhotoView.isBasedOffLetterTile()) {
-            // When in two panel mode, UX considers photo tinting unnecessary for non letter
-            // tile photos.
-            mTitleGradientDrawable.setAlpha(0xFF);
-            mActionBarGradientDrawable.setAlpha(0xFF);
-            return;
-        }
-
-        // We need to use toolbarLayoutParams to determine the height, since the layout
-        // params can be updated before the height change is reflected inside the View#getHeight().
-        final int toolbarHeight = getToolbarHeight();
-
-        if (toolbarHeight <= mMinimumHeaderHeight && !mIsTwoPanel) {
-            ViewCompat.setElevation(mPhotoViewContainer, mToolbarElevation);
-        } else {
-            ViewCompat.setElevation(mPhotoViewContainer, 0);
-        }
-
-        // Reuse an existing mColorFilter (to avoid GC pauses) to change the photo's tint.
+        ViewCompat.setElevation(mPhotoViewContainer, 0);
         mPhotoView.clearColorFilter();
-        mColorMatrix.reset();
-
-        final int gradientAlpha;
-        if (!mPhotoView.isBasedOffLetterTile()) {
-            // Constants and equations were arbitrarily picked to choose values for saturation,
-            // whiteness, tint and gradient alpha. There were four main objectives:
-            // 1) The transition period between the unmodified image and fully colored image should
-            //    be very short.
-            // 2) The tinting should be fully applied even before the background image is fully
-            //    faded out and desaturated. Why? A half tinted photo looks bad and results in
-            //    unappealing colors.
-            // 3) The function should have a derivative of 0 at ratio = 1 to avoid discontinuities.
-            // 4) The entire process should look awesome.
-            final float ratio = calculateHeightRatioToBlendingStartHeight(toolbarHeight);
-            final float alpha = 1.0f - (float) Math.min(Math.pow(ratio, 1.5f) * 2f, 1f);
-            final float tint = (float) Math.min(Math.pow(ratio, 1.5f) * 3f, 1f);
-            mColorMatrix.setSaturation(alpha);
-            mColorMatrix.postConcat(alphaMatrix(alpha, Color.WHITE));
-            mColorMatrix.postConcat(multiplyBlendMatrix(mHeaderTintColor, tint));
-            gradientAlpha = (int) (255 * alpha);
-        } else if (mIsTwoPanel) {
-            mColorMatrix.reset();
-            mColorMatrix.postConcat(alphaMatrix(DESIRED_INTERMEDIATE_LETTER_TILE_ALPHA,
-                    mHeaderTintColor));
-            gradientAlpha = 0;
-        } else {
-            // We want a function that has DESIRED_INTERMEDIATE_LETTER_TILE_ALPHA value
-            // at the intermediate position and uses TILE_EXPONENT. Finding an equation
-            // that satisfies this condition requires the following arithmetic.
-            final float ratio = calculateHeightRatioToFullyOpen(toolbarHeight);
-            final float intermediateRatio = calculateHeightRatioToFullyOpen((int)
-                    (mMaximumPortraitHeaderHeight * INTERMEDIATE_HEADER_HEIGHT_RATIO));
-            final float TILE_EXPONENT = 3f;
-            final float slowingFactor = (float) ((1 - intermediateRatio) / intermediateRatio
-                    / (1 - Math.pow(1 - DESIRED_INTERMEDIATE_LETTER_TILE_ALPHA, 1/TILE_EXPONENT)));
-            float linearBeforeIntermediate = Math.max(1 - (1 - ratio) / intermediateRatio
-                    / slowingFactor, 0);
-            float colorAlpha = 1 - (float) Math.pow(linearBeforeIntermediate, TILE_EXPONENT);
-            mColorMatrix.postConcat(alphaMatrix(colorAlpha, mHeaderTintColor));
-            gradientAlpha = 0;
-        }
-
-        // TODO: remove re-allocation of ColorMatrixColorFilter objects (b/17627000)
-        mPhotoView.setColorFilter(new ColorMatrixColorFilter(mColorMatrix));
-
-        mTitleGradientDrawable.setAlpha(gradientAlpha);
-        mActionBarGradientDrawable.setAlpha(gradientAlpha);
+        mTitleGradientDrawable.setAlpha(0);
+        mActionBarGradientDrawable.setAlpha(0);
 
         Trace.endSection();
     }

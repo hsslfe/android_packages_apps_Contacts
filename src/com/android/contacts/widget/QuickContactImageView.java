@@ -33,9 +33,9 @@ public class QuickContactImageView extends ImageView {
     private boolean mIsBusiness;
     private final Paint mHeroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF mHeroBounds = new RectF();
+    private final android.graphics.Path mPhotoClip = new android.graphics.Path();
     private Drawable mIllustration;
     private PorterDuffColorFilter mBusinessIconTint;
-    private final int mHeroHighlight;
     private final int mHeroContainer;
 
     public QuickContactImageView(Context context) {
@@ -49,23 +49,15 @@ public class QuickContactImageView extends ImageView {
     public QuickContactImageView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         mIllustration = context.getDrawable(R.drawable.expressive_contact_illustration);
-        mHeroHighlight = context.getColor(R.color.expressive_highlight);
         mHeroContainer = context.getColor(R.color.expressive_art_container);
         mBusinessIconTint = new PorterDuffColorFilter(context.getColor(R.color.expressive_art_icon), PorterDuff.Mode.SRC_IN);
     }
 
     public void setTint(int color) {
-        if (isBasedOffLetterTile()) {
-            final int surface = getContext().getColor(R.color.background_primary);
-            if (!(getBackground() instanceof ColorDrawable)
-                    || ((ColorDrawable) getBackground()).getColor() != surface) {
-                setBackgroundColor(surface);
-            }
-        } else if (mBitmapDrawable == null || mBitmapDrawable.getBitmap() == null
-                || mBitmapDrawable.getBitmap().hasAlpha()) {
-            setBackgroundColor(color);
-        } else {
-            setBackground(null);
+        final int surface = getContext().getColor(R.color.background_primary);
+        if (!(getBackground() instanceof ColorDrawable)
+                || ((ColorDrawable) getBackground()).getColor() != surface) {
+            setBackgroundColor(surface);
         }
         mTintColor = color;
         postInvalidate();
@@ -73,30 +65,30 @@ public class QuickContactImageView extends ImageView {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!isBasedOffLetterTile() || mIllustration == null) {
-            // Keep the original photo rendering and its collapse transition for real photos.
-            super.onDraw(canvas);
-            return;
-        }
+        if (mOriginalDrawable == null || mIllustration == null) return;
         final float density = getResources().getDisplayMetrics().density;
         final float top = 56 * density;
         final float bottom = getHeight() - 70 * density;
-        final float size = Math.min(148 * density, Math.min(getWidth() * .50f, bottom - top));
+        final float size = Math.min(124 * density, Math.min(getWidth() * .50f, bottom - top));
         if (size <= 8 * density) return;
         final float cx = getWidth() / 2f;
         final float cy = (top + bottom) / 2f;
         final int alpha = Math.min(255, Math.round(size / (80 * density) * 255));
-        // Draw subtle solid shapes, not wallpapers or blur layers.
-        mHeroPaint.setColor(mHeroHighlight);
-        mHeroPaint.setAlpha(Math.round(alpha * .55f));
-        mHeroBounds.set(-size * .55f, cy - size * .6f, size * .65f, cy + size * .45f);
-        canvas.drawOval(mHeroBounds, mHeroPaint);
-        mHeroBounds.set(getWidth() - size * .6f, cy - size * .15f,
-                getWidth() + size * .55f, cy + size * .85f);
-        canvas.drawOval(mHeroBounds, mHeroPaint);
         final int left = Math.round(cx - size / 2);
         final int upper = Math.round(cy - size / 2);
-        if (!mIsBusiness) {
+        if (!isBasedOffLetterTile() && mBitmapDrawable != null
+                && mBitmapDrawable.getBitmap() != null) {
+            final int save = canvas.save();
+            final android.graphics.Path circle = mPhotoClip;
+            circle.reset();
+            circle.addCircle(cx, cy, size / 2f, android.graphics.Path.Direction.CW);
+            canvas.clipPath(circle);
+            mHeroPaint.setColorFilter(null);
+            mHeroPaint.setAlpha(alpha);
+            mHeroBounds.set(left, upper, left + size, upper + size);
+            canvas.drawBitmap(mBitmapDrawable.getBitmap(), null, mHeroBounds, mHeroPaint);
+            canvas.restoreToCount(save);
+        } else if (!mIsBusiness) {
             mIllustration.setBounds(left, upper, left + Math.round(size), upper + Math.round(size));
             mIllustration.setAlpha(alpha);
             mIllustration.draw(canvas);

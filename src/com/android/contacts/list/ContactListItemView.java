@@ -944,9 +944,10 @@ public class ContactListItemView extends ViewGroup
                 && mExpressiveCardRtl == rtl && getBackground() != null) {
             return;
         }
-        final int start = getPaddingStart();
+        final int horizontal = Math.round(16 * getResources().getDisplayMetrics().density);
+        final int start = gutter == 0 ? horizontal : getPaddingStart();
         final int top = getPaddingTop();
-        final int end = getPaddingEnd();
+        final int end = gutter == 0 ? horizontal : getPaddingEnd();
         final int bottom = getPaddingBottom();
         final Drawable card = getContext().getDrawable(resource);
         setBackground(gutter == 0 ? card : new android.graphics.drawable.InsetDrawable(

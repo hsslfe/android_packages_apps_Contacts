@@ -2315,15 +2315,13 @@ public class QuickContactActivity extends ContactsActivity {
     private void tintDetailMenuItem(MenuItem item) {
         if (item != null && item.getIcon() != null && mPhotoView != null) {
             final Drawable icon = item.getIcon().mutate();
-            icon.setTint(mPhotoView.isBasedOffLetterTile()
-                    ? getColor(R.color.expressive_heading) : Color.WHITE);
+            icon.setTint(getColor(R.color.expressive_heading));
             item.setIcon(icon);
         }
     }
 
     private void updateExpressiveToolbarTint() {
-        final int color = mPhotoView.isBasedOffLetterTile()
-                ? getColor(R.color.expressive_heading) : Color.WHITE;
+        final int color = getColor(R.color.expressive_heading);
         final android.widget.ImageButton back = findViewById(R.id.expressive_detail_back);
         back.setColorFilter(color);
         final Toolbar toolbar = findViewById(R.id.toolbar);
@@ -2334,8 +2332,7 @@ public class QuickContactActivity extends ContactsActivity {
         }
         final View decor = getWindow().getDecorView();
         final int flags = decor.getSystemUiVisibility();
-        decor.setSystemUiVisibility(mPhotoView.isBasedOffLetterTile()
-                && getResources().getBoolean(R.bool.expressive_light_bars)
+        decor.setSystemUiVisibility(getResources().getBoolean(R.bool.expressive_light_bars)
                 ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
     }
@@ -2420,12 +2417,10 @@ public class QuickContactActivity extends ContactsActivity {
 
     private void setThemeColor(MaterialPalette palette) {
         // If the color is invalid, use the predefined default
-        final boolean expressiveAvatar = mPhotoView != null && mPhotoView.isBasedOffLetterTile();
         mColorFilterColor = palette.mPrimaryColor;
         final int detailAccent = getColor(R.color.expressive_accent);
-        mScroller.setHeaderTintColor(expressiveAvatar
-                ? getColor(R.color.background_primary) : palette.mPrimaryColor);
-        mStatusBarColor = expressiveAvatar ? getColor(R.color.background_primary) : palette.mSecondaryColor;
+        mScroller.setHeaderTintColor(getColor(R.color.background_primary));
+        mStatusBarColor = getColor(R.color.background_primary);
         updateStatusBarColor();
 
         mColorFilter = new PorterDuffColorFilter(detailAccent, PorterDuff.Mode.SRC_ATOP);

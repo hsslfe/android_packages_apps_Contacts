@@ -264,6 +264,7 @@
         parent="Widget.AppCompat.Light.ActionButton.Overflow">
         <item name="android:src">@drawable/quantum_ic_more_vert_vd_theme_24</item>
         <item name="android:tint">@color/action_bar_button_text_color</item>
+        <item name="android:background">@android:color/transparent</item>
     </style>
 
     <!-- Toolbar navigation button. -->
@@ -287,6 +288,29 @@
     <style name="ContactListFilterTheme" parent="@style/PeopleTheme">
         <item name="android:listViewStyle">@style/ListViewStyle</item>
         <item name="android:actionButtonStyle">@style/FilterActionButtonStyle</item>
+        <item name="android:actionBarStyle">@style/ExpressiveFilterActionBar</item>
+        <item name="android:actionBarWidgetTheme">@style/ExpressiveFilterToolbar</item>
+        <item name="android:actionBarTheme">@style/ExpressiveFilterToolbar</item>
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="android:colorPrimary">@color/background_primary</item>
+        <item name="android:colorPrimaryDark">@color/background_primary</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+    </style>
+    <style name="ExpressiveFilterActionBar" parent="@style/ContactsActionBarStyle">
+        <item name="android:background">@color/background_primary</item>
+        <item name="android:backgroundStacked">@color/background_primary</item>
+        <item name="android:titleTextStyle">@style/ExpressiveFilterTitle</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+    <style name="ExpressiveFilterTitle" parent="@style/ContactsActionBarTitleText">
+        <item name="android:textColor">@color/expressive_heading</item>
+    </style>
+    <style name="ExpressiveFilterToolbar" parent="@android:style/ThemeOverlay.Material">
+        <item name="android:actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="android:colorControlNormal">@color/expressive_heading</item>
+        <item name="android:textColorPrimary">@color/expressive_heading</item>
+        <item name="android:textColorSecondary">@color/expressive_secondary</item>
     </style>
 
     <style name="NonPhoneActivityTheme" parent="@android:Theme.Translucent.NoTitleBar">
@@ -628,6 +652,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
         <item name="android:textColor">@color/expressive_heading</item>
     </style>
     <style name="ExpressiveContactsToolbarOverlay" parent="ThemeOverlay.AppCompat.Light">
+        <item name="actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="android:actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
         <item name="colorControlNormal">@color/expressive_heading</item>
         <item name="android:textColorPrimary">@color/expressive_heading</item>
     </style>

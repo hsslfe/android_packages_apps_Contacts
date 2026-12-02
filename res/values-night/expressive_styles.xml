@@ -2,6 +2,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <resources>
     <style name="ExpressiveContactsToolbarOverlay" parent="ThemeOverlay.AppCompat.Dark">
+        <item name="actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="android:actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
         <item name="colorControlNormal">@color/expressive_heading</item>
         <item name="android:textColorPrimary">@color/expressive_heading</item>
     </style>

@@ -41,12 +41,6 @@ import java.util.List;
  */
 public class DefaultContactListAdapter extends ContactListAdapter {
 
-    private boolean mFavouriteTab;
-
-    public void setFavouriteTab(boolean favourite) {
-        mFavouriteTab = favourite;
-    }
-
     private boolean usesHomeTabs() {
         final ContactListFilter filter = getFilter();
         return filter != null && filter.isContactsFilterType();
@@ -110,12 +104,6 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 loader.setProjection(getProjection(false));
             }
             configureSelection(loader, directoryId, filter);
-            if (usesHomeTabs() && directoryId == Directory.DEFAULT) {
-                final String oldSelection = loader.getSelection();
-                final String starred = Contacts.STARRED + (mFavouriteTab ? "!=0" : "=0");
-                loader.setSelection(TextUtils.isEmpty(oldSelection) ? starred
-                        : "(" + oldSelection + ") AND " + starred);
-            }
         }
 
         if (getSortOrder() == ContactsPreferences.SORT_ORDER_PRIMARY) {

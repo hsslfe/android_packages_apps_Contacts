@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="12dp" android:insetRight="12dp" android:insetTop="4dp" android:insetBottom="4dp">
+    <ripple android:color="@color/expressive_ripple">
+        <item>
+            <selector>
+                <item android:state_activated="true"><shape><solid android:color="@color/expressive_highlight"/><corners android:radius="24dp"/></shape></item>
+                <item><shape><solid android:color="@color/expressive_surface"/><corners android:radius="24dp"/></shape></item>
+            </selector>
+        </item>
+    </ripple>
+</inset>
