@@ -119,6 +119,11 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 sortOrder += ", " + Contacts.SORT_KEY_ALTERNATIVE;
             }
         }
+        // Keep starred contacts at the top of the unified home list. A single
+        // provider query preserves account/custom filtering and avoids duplicates.
+        if (usesHomeTabs() && !isSearchMode() && directoryId == Directory.DEFAULT) {
+            sortOrder = Contacts.STARRED + " DESC, " + sortOrder;
+        }
         loader.setSortOrder(sortOrder);
     }
 

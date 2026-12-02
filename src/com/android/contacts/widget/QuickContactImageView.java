@@ -37,6 +37,14 @@ public class QuickContactImageView extends ImageView {
     private Drawable mIllustration;
     private PorterDuffColorFilter mBusinessIconTint;
     private final int mHeroContainer;
+    private int mAvatarBottomLimit = Integer.MAX_VALUE;
+
+    public void setAvatarBottomLimit(int bottomLimit) {
+        if (mAvatarBottomLimit != bottomLimit) {
+            mAvatarBottomLimit = bottomLimit;
+            invalidate();
+        }
+    }
 
     public QuickContactImageView(Context context) {
         this(context, null);
@@ -68,8 +76,8 @@ public class QuickContactImageView extends ImageView {
         if (mOriginalDrawable == null || mIllustration == null) return;
         final float density = getResources().getDisplayMetrics().density;
         final float top = 56 * density;
-        final float bottom = getHeight() - 70 * density;
-        final float size = Math.min(124 * density, Math.min(getWidth() * .50f, bottom - top));
+        final float bottom = Math.min(getHeight() - 70 * density, mAvatarBottomLimit);
+        final float size = Math.min(112 * density, Math.min(getWidth() * .50f, bottom - top));
         if (size <= 8 * density) return;
         final float cx = getWidth() / 2f;
         final float cy = (top + bottom) / 2f;

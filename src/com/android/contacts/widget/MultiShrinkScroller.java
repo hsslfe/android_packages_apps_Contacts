@@ -344,9 +344,9 @@ public class MultiShrinkScroller extends FrameLayout {
                     // We never want the height of the photo view to exceed its width.
                     final float density = getResources().getDisplayMetrics().density;
                     mMaximumHeaderHeight = Math.max(mMinimumHeaderHeight,
-                            Math.min(mPhotoViewContainer.getWidth(), Math.round(280 * density)));
+                            Math.min(mPhotoViewContainer.getWidth(), Math.round(260 * density)));
                     mIntermediateHeaderHeight = Math.max(mMinimumHeaderHeight,
-                            Math.min(mMaximumHeaderHeight, Math.round(248 * density)));
+                            Math.min(mMaximumHeaderHeight, Math.round(228 * density)));
                 }
                 mMaximumPortraitHeaderHeight = mIsTwoPanel ? getHeight()
                         : mPhotoViewContainer.getWidth();
@@ -1151,6 +1151,9 @@ public class MultiShrinkScroller extends FrameLayout {
                 - mMaximumHeaderTextSize;
         titleLayoutParams.bottomMargin = 0;
         mTitleAndPhoneticNameView.setLayoutParams(titleLayoutParams);
+        // Reserve the actual name area, including multi-line and phonetic names.
+        mPhotoView.setAvatarBottomLimit(titleLayoutParams.topMargin - getTransparentViewHeight()
+                - Math.round(12 * getResources().getDisplayMetrics().density));
     }
 
     private void updatePhotoTintAndDropShadow() {
