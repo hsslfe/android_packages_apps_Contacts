@@ -1173,7 +1173,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         // Light tint the icons for normal mode, dark tint for search or selection mode.
         for (int i = 0; i < menu.size(); ++i) {
             final Drawable icon = menu.getItem(i).getIcon();
-            if (icon != null && !isSearchOrSelectionMode) {
+            if (icon != null) {
                 icon.mutate()
                         .setColorFilter(
                                 ContextCompat.getColor(getContext(), R.color.expressive_heading),
