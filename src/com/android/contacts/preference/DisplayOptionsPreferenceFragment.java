@@ -212,6 +212,10 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         ListView lv = view.findViewById(android.R.id.list);
         if (lv != null) {
             lv.setDivider(null);
+            lv.setBackgroundColor(getActivity().getColor(R.color.background_primary));
+            final int inset = Math.round(8 * getResources().getDisplayMetrics().density);
+            lv.setPaddingRelative(inset, inset, inset, inset);
+            lv.setClipToPadding(false);
         }
     }
 
