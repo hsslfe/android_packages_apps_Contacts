@@ -23,4 +23,29 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="10dp" android:text="@string/expressive_intro_summary"
         android:textColor="@color/expressive_secondary" android:textSize="14sp" />
+    <TextView android:id="@+id/expressive_search_pill"
+        android:layout_width="match_parent" android:layout_height="52dp"
+        android:layout_marginTop="18dp" android:gravity="center_vertical"
+        android:paddingStart="18dp" android:paddingEnd="18dp"
+        android:drawableStart="@drawable/quantum_ic_search_vd_theme_24"
+        android:drawableTint="@color/expressive_secondary" android:drawablePadding="14dp"
+        android:text="@string/expressive_search_contacts" android:textSize="16sp"
+        android:textColor="@color/expressive_secondary" android:background="@drawable/expressive_search_pill"
+        android:clickable="true" android:focusable="true"/>
+    <LinearLayout android:id="@+id/expressive_tabs" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+        <TextView android:id="@+id/expressive_contacts_tab" android:layout_width="wrap_content"
+            android:layout_height="40dp" android:gravity="center" android:paddingStart="18dp"
+            android:paddingEnd="18dp" android:text="@string/expressive_contacts_tab" android:textSize="14sp"
+            android:textColor="@color/expressive_tab_text" android:background="@drawable/expressive_tab_background"
+            android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/expressive_favourite_tab" android:layout_width="wrap_content"
+            android:layout_height="40dp" android:layout_marginStart="8dp" android:gravity="center"
+            android:paddingStart="18dp" android:paddingEnd="18dp" android:text="@string/expressive_favourite_tab"
+            android:textSize="14sp" android:textColor="@color/expressive_tab_text"
+            android:background="@drawable/expressive_tab_background" android:clickable="true" android:focusable="true"/>
+    </LinearLayout>
+    <TextView android:id="@+id/expressive_tab_empty" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="center" android:paddingTop="40dp"
+        android:textColor="@color/expressive_secondary" android:visibility="gone"/>
 </LinearLayout>

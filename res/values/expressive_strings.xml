@@ -4,4 +4,10 @@
     <string name="expressive_intro_line_one">Your people.</string>
     <string name="expressive_intro_line_two">All in one place.</string>
     <string name="expressive_intro_summary">Everyone you know, in one place.</string>
+    <string name="expressive_search_contacts">Search contacts</string>
+    <string name="expressive_contacts_tab">Contacts</string>
+    <string name="expressive_favourite_tab">Favourite</string>
+    <string name="expressive_no_favourites">No favourite contacts</string>
+    <string name="expressive_no_contacts">No contacts in this list</string>
+    <string name="expressive_alphabet_index">Alphabetical contact index</string>
 </resources>

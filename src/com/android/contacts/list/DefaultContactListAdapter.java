@@ -41,6 +41,17 @@ import java.util.List;
  */
 public class DefaultContactListAdapter extends ContactListAdapter {
 
+    private boolean mFavouriteTab;
+
+    public void setFavouriteTab(boolean favourite) {
+        mFavouriteTab = favourite;
+    }
+
+    private boolean usesHomeTabs() {
+        final ContactListFilter filter = getFilter();
+        return filter != null && filter.isContactsFilterType();
+    }
+
     public static final char SNIPPET_START_MATCH = '[';
     public static final char SNIPPET_END_MATCH = ']';
 
@@ -52,7 +63,7 @@ public class DefaultContactListAdapter extends ContactListAdapter {
     @Override
     public void configureLoader(CursorLoader loader, long directoryId) {
         if (loader instanceof FavoritesAndContactsLoader) {
-            ((FavoritesAndContactsLoader) loader).setLoadFavorites(shouldIncludeFavorites());
+            ((FavoritesAndContactsLoader) loader).setLoadFavorites(!usesHomeTabs() && shouldIncludeFavorites());
         }
 
         String sortOrder = null;
@@ -84,6 +95,8 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 appendSearchParameters(builder, query, directoryId);
                 loader.setUri(builder.build());
                 loader.setProjection(getProjection(true));
+                loader.setSelection(null);
+                loader.setSelectionArgs(null);
                 sortOrder = Contacts.SORT_KEY_PRIMARY;
             }
         } else {
@@ -97,6 +110,12 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 loader.setProjection(getProjection(false));
             }
             configureSelection(loader, directoryId, filter);
+            if (usesHomeTabs() && directoryId == Directory.DEFAULT) {
+                final String oldSelection = loader.getSelection();
+                final String starred = Contacts.STARRED + (mFavouriteTab ? "!=0" : "=0");
+                loader.setSelection(TextUtils.isEmpty(oldSelection) ? starred
+                        : "(" + oldSelection + ") AND " + starred);
+            }
         }
 
         if (getSortOrder() == ContactsPreferences.SORT_ORDER_PRIMARY) {
@@ -246,6 +265,10 @@ public class DefaultContactListAdapter extends ContactListAdapter {
         }
 
         bindSectionHeaderAndDivider(view, position, cursor);
+        if (usesHomeTabs()) {
+            view.setIsSectionHeaderEnabled(false);
+            view.setSectionHeader(null);
+        }
 
         if (isQuickContactEnabled()) {
             bindQuickContact(view, partition, cursor, ContactQuery.CONTACT_PHOTO_ID,

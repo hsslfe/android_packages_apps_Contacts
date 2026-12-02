@@ -107,6 +107,50 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private View mSearchHeaderView;
     private View mExpressiveIntro;
+    private View mExpressiveSearch;
+    private View mExpressiveTabs;
+    private android.widget.TextView mContactsTab;
+    private android.widget.TextView mFavouriteTabView;
+    private android.widget.TextView mTabEmpty;
+    private ExpressiveAlphabetIndex mAlphabetIndex;
+    private boolean mFavouriteTab;
+    private int mVisibleContactCount;
+
+    private boolean usesHomeTabs() {
+        return getFilter() != null && getFilter().isContactsFilterType();
+    }
+
+    private void selectFavouriteTab(boolean favourite) {
+        if (mFavouriteTab == favourite) return;
+        mFavouriteTab = favourite;
+        ((DefaultContactListAdapter) getAdapter()).setFavouriteTab(favourite);
+        updateExpressiveHome();
+        reloadData();
+        getListView().setSelection(0);
+    }
+
+    private void updateExpressiveHome() {
+        if (mExpressiveTabs == null) return;
+        final boolean searching = isSearchMode() || (mActionBarAdapter != null
+                && (mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode()));
+        final boolean tabs = usesHomeTabs() && !searching;
+        mExpressiveTabs.setVisibility(tabs ? View.VISIBLE : View.GONE);
+        mExpressiveIntro.setVisibility(searching ? View.GONE : View.VISIBLE);
+        mContactsTab.setSelected(!mFavouriteTab);
+        mFavouriteTabView.setSelected(mFavouriteTab);
+        mTabEmpty.setVisibility(tabs && mVisibleContactCount == 0 ? View.VISIBLE : View.GONE);
+        mTabEmpty.setText(mFavouriteTab ? R.string.expressive_no_favourites : R.string.expressive_no_contacts);
+        final boolean index = tabs && mVisibleContactCount > 0;
+        mAlphabetIndex.setVisibility(index ? View.VISIBLE : View.GONE);
+        getListView().setFastScrollEnabled(false);
+        final android.view.ViewGroup.MarginLayoutParams lp =
+                (android.view.ViewGroup.MarginLayoutParams) getListView().getLayoutParams();
+        final int inset = index ? Math.round(32 * getResources().getDisplayMetrics().density) : 0;
+        if (lp.rightMargin != inset) {
+            lp.rightMargin = inset;
+            getListView().setLayoutParams(lp);
+        }
+    }
     private View mSearchProgress;
     private View mEmptyAccountView;
     private View mEmptyHomeView;
@@ -243,7 +287,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
                 private void setQueryTextToFragment(String query) {
                     setQueryString(query, true);
-                    setVisibleScrollbarEnabled(!isSearchMode());
+                    setVisibleScrollbarEnabled(false);
+                    updateExpressiveHome();
                 }
 
                 @Override
@@ -267,7 +312,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         // inside the ListView prevents us from using MODE_FULLY_EXPANDED and messes up ripples.
         setQuickContactEnabled(false);
         setSectionHeaderDisplayEnabled(true);
-        setVisibleScrollbarEnabled(true);
+        setVisibleScrollbarEnabled(false);
         setDisplayDirectoryHeader(false);
         setHasOptionsMenu(true);
     }
@@ -294,9 +339,11 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     public void onLoadFinished(Loader<Cursor> loader, Cursor data) {
         if (loader.getId() == Directory.DEFAULT) {
-            bindListHeader(data == null ? 0 : data.getCount());
+            mVisibleContactCount = data == null ? 0 : data.getCount();
+            bindListHeader(mVisibleContactCount);
         }
         super.onLoadFinished(loader, data);
+        updateExpressiveHome();
         if (!isSearchMode()) {
             maybeShowHamburgerFeatureHighlight();
         }
@@ -329,6 +376,12 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         final ContactListFilter filter = getFilter();
         // If the phone has at least one Google account whose sync status is unsyncable or pending
         // or active, we have to make mAccountFilterContainer visible.
+        if (!isSearchMode() && usesHomeTabs() && numberOfContacts == 0) {
+            // Keep the tab controls reachable even when one tab has no entries.
+            makeViewVisible(mAccountFilterContainer);
+            hideHeaderAndAddPadding(getContext(), getListView(), mAccountFilterContainer);
+            return;
+        }
         if (!isSearchMode() && numberOfContacts <= 0 && shouldShowEmptyView(filter)) {
             if (filter != null && filter.isContactsFilterType()) {
                 makeViewVisible(mEmptyHomeView);
@@ -426,6 +479,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         DefaultContactListAdapter adapter = new DefaultContactListAdapter(getContext());
         adapter.setSectionHeaderDisplayEnabled(isSectionHeaderDisplayEnabled());
         adapter.setDisplayPhotos(true);
+        adapter.setFavouriteTab(mFavouriteTab);
         adapter.setPhotoPosition(
                 ContactListItemView.getDefaultPhotoPosition(/* opposite= */ false));
         return adapter;
@@ -473,6 +527,10 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        mFavouriteTab = savedState != null && savedState.getBoolean("expressive_favourite_tab");
+        if (getAdapter() instanceof DefaultContactListAdapter) {
+            ((DefaultContactListAdapter) getAdapter()).setFavouriteTab(mFavouriteTab);
+        }
         mIsRecreatedInstance = (savedState != null);
         mContactListFilterController = ContactListFilterController.getInstance(getContext());
         mContactListFilterController.addListener(this);
@@ -501,6 +559,26 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         headerContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
         mExpressiveIntro = inflater.inflate(R.layout.expressive_intro, headerContainer, false);
         headerContainer.addView(mExpressiveIntro);
+        mExpressiveSearch = mExpressiveIntro.findViewById(R.id.expressive_search_pill);
+        mExpressiveSearch.setOnClickListener(v -> {
+            if (mActionBarAdapter != null) mActionBarAdapter.setSearchMode(true);
+        });
+        mExpressiveTabs = mExpressiveIntro.findViewById(R.id.expressive_tabs);
+        mContactsTab = mExpressiveIntro.findViewById(R.id.expressive_contacts_tab);
+        mFavouriteTabView = mExpressiveIntro.findViewById(R.id.expressive_favourite_tab);
+        mTabEmpty = mExpressiveIntro.findViewById(R.id.expressive_tab_empty);
+        mContactsTab.setOnClickListener(v -> selectFavouriteTab(false));
+        mFavouriteTabView.setOnClickListener(v -> selectFavouriteTab(true));
+
+        final FrameLayout listContainer = getView().findViewById(R.id.contact_list);
+        mAlphabetIndex = new ExpressiveAlphabetIndex(inflater.getContext(), getListView());
+        final float density = getResources().getDisplayMetrics().density;
+        final FrameLayout.LayoutParams indexParams = new FrameLayout.LayoutParams(
+                Math.round(88 * density), FrameLayout.LayoutParams.MATCH_PARENT,
+                android.view.Gravity.RIGHT);
+        indexParams.topMargin = Math.round(80 * density);
+        indexParams.bottomMargin = Math.round(88 * density);
+        listContainer.addView(mAlphabetIndex, indexParams);
         mSearchHeaderView = inflater.inflate(R.layout.search_header, headerContainer, false);
         headerContainer.addView(mSearchHeaderView);
         getListView().addHeaderView(headerContainer, null, false);
@@ -762,7 +840,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         }
 
         setQueryString(mActionBarAdapter.getQueryString(), true);
-        setVisibleScrollbarEnabled(!isSearchMode());
+        setVisibleScrollbarEnabled(false);
+        updateExpressiveHome();
     }
 
     private void setDirectorySearchMode() {
@@ -836,9 +915,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
 
     private void checkHeaderViewVisibility() {
-        if (mExpressiveIntro != null) {
-            mExpressiveIntro.setVisibility(isSearchMode() ? View.GONE : View.VISIBLE);
-        }
+        updateExpressiveHome();
         // Hide the search header by default.
         if (mSearchHeaderView != null) {
             mSearchHeaderView.setVisibility(View.GONE);
@@ -1057,7 +1134,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         final boolean isSearchOrSelectionMode =
                 mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode();
-        makeMenuItemVisible(menu, R.id.menu_search, !isSearchOrSelectionMode);
+        makeMenuItemVisible(menu, R.id.menu_search, false);
+        updateExpressiveHome();
 
         final boolean showSelectedContactOptions =
                 mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
@@ -1269,6 +1347,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     @Override
     public void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        outState.putBoolean("expressive_favourite_tab", mFavouriteTab);
         // Clear the listener to make sure we don't get callbacks after onSaveInstanceState,
         // in order to avoid doing fragment transactions after it.
         // TODO Figure out a better way to deal with the issue (ag/120686).
