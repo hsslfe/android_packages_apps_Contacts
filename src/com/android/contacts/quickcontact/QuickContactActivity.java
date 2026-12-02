@@ -2421,15 +2421,16 @@ public class QuickContactActivity extends ContactsActivity {
     private void setThemeColor(MaterialPalette palette) {
         // If the color is invalid, use the predefined default
         final boolean expressiveAvatar = mPhotoView != null && mPhotoView.isBasedOffLetterTile();
-        mColorFilterColor = getColor(R.color.expressive_accent);
+        mColorFilterColor = palette.mPrimaryColor;
+        final int detailAccent = getColor(R.color.expressive_accent);
         mScroller.setHeaderTintColor(expressiveAvatar
                 ? getColor(R.color.background_primary) : palette.mPrimaryColor);
         mStatusBarColor = expressiveAvatar ? getColor(R.color.background_primary) : palette.mSecondaryColor;
         updateStatusBarColor();
 
-        mColorFilter = new PorterDuffColorFilter(mColorFilterColor, PorterDuff.Mode.SRC_ATOP);
-        mContactCard.setColorAndFilter(mColorFilterColor, mColorFilter);
-        mAboutCard.setColorAndFilter(mColorFilterColor, mColorFilter);
+        mColorFilter = new PorterDuffColorFilter(detailAccent, PorterDuff.Mode.SRC_ATOP);
+        mContactCard.setColorAndFilter(detailAccent, mColorFilter);
+        mAboutCard.setColorAndFilter(detailAccent, mColorFilter);
     }
 
     private void updateStatusBarColor() {

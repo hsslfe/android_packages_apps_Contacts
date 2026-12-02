@@ -35,6 +35,8 @@ public class QuickContactImageView extends ImageView {
     private final RectF mHeroBounds = new RectF();
     private Drawable mIllustration;
     private PorterDuffColorFilter mBusinessIconTint;
+    private final int mHeroHighlight;
+    private final int mHeroContainer;
 
     public QuickContactImageView(Context context) {
         this(context, null);
@@ -47,6 +49,8 @@ public class QuickContactImageView extends ImageView {
     public QuickContactImageView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         mIllustration = context.getDrawable(R.drawable.expressive_contact_illustration);
+        mHeroHighlight = context.getColor(R.color.expressive_highlight);
+        mHeroContainer = context.getColor(R.color.expressive_art_container);
         mBusinessIconTint = new PorterDuffColorFilter(context.getColor(R.color.expressive_art_icon), PorterDuff.Mode.SRC_IN);
     }
 
@@ -83,7 +87,7 @@ public class QuickContactImageView extends ImageView {
         final float cy = (top + bottom) / 2f;
         final int alpha = Math.min(255, Math.round(size / (80 * density) * 255));
         // Draw subtle solid shapes, not wallpapers or blur layers.
-        mHeroPaint.setColor(getContext().getColor(R.color.expressive_highlight));
+        mHeroPaint.setColor(mHeroHighlight);
         mHeroPaint.setAlpha(Math.round(alpha * .55f));
         mHeroBounds.set(-size * .55f, cy - size * .6f, size * .65f, cy + size * .45f);
         canvas.drawOval(mHeroBounds, mHeroPaint);
@@ -97,7 +101,7 @@ public class QuickContactImageView extends ImageView {
             mIllustration.setAlpha(alpha);
             mIllustration.draw(canvas);
         } else if (mBitmapDrawable != null && mBitmapDrawable.getBitmap() != null) {
-            mHeroPaint.setColor(getContext().getColor(R.color.expressive_art_container));
+            mHeroPaint.setColor(mHeroContainer);
             mHeroPaint.setAlpha(alpha);
             canvas.drawCircle(cx, cy, size * .46f, mHeroPaint);
             mHeroPaint.setColorFilter(mBusinessIconTint);
