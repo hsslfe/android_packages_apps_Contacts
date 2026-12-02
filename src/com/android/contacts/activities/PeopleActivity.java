@@ -30,6 +30,9 @@ import android.content.IntentFilter;
 import android.content.SyncStatusObserver;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -367,6 +370,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mContactListFilterController.checkFilterValidity(false);
 
         super.setContentView(R.layout.contacts_drawer_activity);
+        configureNavigationBar();
 
         // Set up the action bar.
         mToolbar = getView(R.id.toolbar);
@@ -433,7 +437,39 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (Log.isLoggable(Constants.PERFORMANCE_TAG, Log.DEBUG)) {
             Log.d(Constants.PERFORMANCE_TAG, "PeopleActivity.onCreate finish");
         }
-        getWindow().setBackgroundDrawable(null);
+    }
+
+    /**
+     * Keep scrolling content out of the gesture area on edge-to-edge releases.
+     * The outer surface owns only the bottom navigation inset; DrawerLayout
+     * continues to handle the status bar, cutouts and the remaining IME inset.
+     */
+    private void configureNavigationBar() {
+        final int surface = getColor(R.color.background_primary);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
+        getWindow().setNavigationBarColor(surface);
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            final WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                final int light = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(
+                        getResources().getBoolean(R.bool.expressive_light_bars) ? light : 0,
+                        light);
+            }
+            final View root = findViewById(R.id.contacts_navigation_inset_root);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                final int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                if (view.getPaddingBottom() != bottom) {
+                    view.setPadding(0, 0, 0, bottom);
+                }
+                // Do not let the drawer apply the same bottom inset a second time.
+                return insets.inset(0, 0, 0, bottom);
+            });
+            root.requestApplyInsets();
+        }
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
