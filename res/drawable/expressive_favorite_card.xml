@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="8dp" android:insetRight="8dp" android:insetTop="3dp" android:insetBottom="3dp">
+    <ripple android:color="@color/expressive_ripple">
+        <item><shape><solid android:color="@color/expressive_highlight" /><corners android:radius="24dp" /></shape></item>
+    </ripple>
+</inset>

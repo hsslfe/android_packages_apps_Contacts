@@ -106,6 +106,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private static final int ACTIVITY_REQUEST_CODE_SHARE = 0;
 
     private View mSearchHeaderView;
+    private View mExpressiveIntro;
     private View mSearchProgress;
     private View mEmptyAccountView;
     private View mEmptyHomeView;
@@ -453,18 +454,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private View getEmptyHomeView(LayoutInflater inflater) {
         final View emptyHomeView = inflater.inflate(R.layout.empty_home_view, null);
-        // Set image margins.
-        final ImageView image = (ImageView) emptyHomeView.findViewById(R.id.empty_home_image);
-        final LayoutParams params = (LayoutParams) image.getLayoutParams();
-        final int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        final int marginTop =
-                screenHeight / 2
-                        - getResources()
-                                .getDimensionPixelSize(R.dimen.empty_home_view_image_offset);
-        params.setMargins(0, marginTop, 0, 0);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        image.setLayoutParams(params);
-
         // Set up add contact button.
         final Button addContactButton =
                 (Button) emptyHomeView.findViewById(R.id.add_contact_button);
@@ -474,18 +463,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private View getEmptyAccountView(LayoutInflater inflater) {
         final View emptyAccountView = inflater.inflate(R.layout.empty_account_view, null);
-        // Set image margins.
-        final ImageView image = (ImageView) emptyAccountView.findViewById(R.id.empty_account_image);
-        final LayoutParams params = (LayoutParams) image.getLayoutParams();
-        final int height = getResources().getDisplayMetrics().heightPixels;
-        final int divisor =
-                getResources().getInteger(R.integer.empty_account_view_image_margin_divisor);
-        final int offset =
-                getResources().getDimensionPixelSize(R.dimen.empty_account_view_image_offset);
-        params.setMargins(0, height / divisor + offset, 0, 0);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        image.setLayoutParams(params);
-
         // Set up add contact button.
         final Button addContactButton =
                 (Button) emptyAccountView.findViewById(R.id.add_contact_button);
@@ -518,8 +495,13 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         // Putting the header view inside a container will allow us to make
         // it invisible later. See checkHeaderViewVisibility()
-        final FrameLayout headerContainer = new FrameLayout(inflater.getContext());
-        mSearchHeaderView = inflater.inflate(R.layout.search_header, null, false);
+        // Retain the original single non-selectable header for cursor position mapping.
+        final android.widget.LinearLayout headerContainer =
+                new android.widget.LinearLayout(inflater.getContext());
+        headerContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+        mExpressiveIntro = inflater.inflate(R.layout.expressive_intro, headerContainer, false);
+        headerContainer.addView(mExpressiveIntro);
+        mSearchHeaderView = inflater.inflate(R.layout.search_header, headerContainer, false);
         headerContainer.addView(mSearchHeaderView);
         getListView().addHeaderView(headerContainer, null, false);
         checkHeaderViewVisibility();
@@ -854,6 +836,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
 
     private void checkHeaderViewVisibility() {
+        if (mExpressiveIntro != null) {
+            mExpressiveIntro.setVisibility(isSearchMode() ? View.GONE : View.VISIBLE);
+        }
         // Hide the search header by default.
         if (mSearchHeaderView != null) {
             mSearchHeaderView.setVisibility(View.GONE);

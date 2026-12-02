@@ -236,6 +236,8 @@ public class DefaultContactListAdapter extends ContactListAdapter {
     protected void bindView(View itemView, int partition, Cursor cursor, int position) {
         super.bindView(itemView, partition, cursor, position);
         final ContactListItemView view = (ContactListItemView)itemView;
+        final int starred = cursor.getColumnIndex(Contacts.STARRED);
+        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0);
 
         view.setHighlightedPrefix(isSearchMode() ? getUpperCaseQueryString() : null);
 
