@@ -336,6 +336,9 @@ public class ActionBarAdapter implements OnCloseListener {
             mToolbar.setContentInsetsRelative(mMaxToolbarContentInsetStart,
                     mToolbar.getContentInsetEnd());
             mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            // Keep the navigation button's touch target, remove extra title inset.
+            mToolbar.setContentInsetStartWithNavigation(0);
+            mToolbar.setTitleMarginStart(Math.round(4 * mActivity.getResources().getDisplayMetrics().density));
         } else {
             mToolbar.setNavigationIcon(null);
         }
