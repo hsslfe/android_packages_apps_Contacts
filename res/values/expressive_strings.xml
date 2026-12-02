@@ -10,4 +10,9 @@
     <string name="expressive_no_favourites">No favourite contacts</string>
     <string name="expressive_no_contacts">No contacts in this list</string>
     <string name="expressive_alphabet_index">Alphabetical contact index</string>
+    <string name="expressive_detail_back">Back</string>
+    <string name="expressive_detail_call">Call</string>
+    <string name="expressive_detail_video">Video</string>
+    <string name="expressive_detail_message">Message</string>
+    <string name="expressive_detail_whatsapp" translatable="false">WhatsApp</string>
 </resources>

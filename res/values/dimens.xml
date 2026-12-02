@@ -23,7 +23,8 @@
     <!-- Initial height of transparent space above QuickContacts -->
     <dimen name="quickcontact_starting_empty_height">150dp</dimen>
     <!-- Initial size of QuickContact's title size -->
-    <dimen name="quickcontact_maximum_title_size">32dp</dimen>
+    <dimen name="quickcontact_maximum_title_size">28sp</dimen>
+    <dimen name="expressive_detail_back_size">48dp</dimen>
     <!-- Initial size of QuickContact's phonetic name size -->
     <dimen name="quickcontact_maximum_phonetic_name_size">28dp</dimen>
     <!-- When QC is uncollapsed, the title has this much margin on its left and right. -->
@@ -118,7 +119,7 @@
     <dimen name="contact_filter_header_min_height">24dip</dimen>
 
     <!-- Margins for ExpandingEntryCardView -->
-    <dimen name="expanding_entry_card_marginStartEnd">8dp</dimen>
+    <dimen name="expanding_entry_card_marginStartEnd">16dp</dimen>
     <dimen name="expanding_entry_card_marginBottom">12dp</dimen>
 
     <!-- Top margin for the communication card, used to add space from header. -->
@@ -142,9 +143,9 @@
     <!-- Dimensions for an entry in ExpandingEntryCardView -->
     <dimen name="expanding_entry_card_item_padding_start">20dp</dimen>
     <dimen name="expanding_entry_card_item_padding_end">8dp</dimen>
-    <dimen name="expanding_entry_card_item_padding_top">13dp</dimen>
-    <dimen name="expanding_entry_card_item_padding_bottom">16dp</dimen>
-    <dimen name="expanding_entry_card_item_image_spacing">27dp</dimen>
+    <dimen name="expanding_entry_card_item_padding_top">12dp</dimen>
+    <dimen name="expanding_entry_card_item_padding_bottom">12dp</dimen>
+    <dimen name="expanding_entry_card_item_image_spacing">16dp</dimen>
 
     <!-- Dimensions for a button in ExpandingEntryCardView -->
     <dimen name="expanding_entry_card_button_padding_vertical">18dp</dimen>

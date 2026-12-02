@@ -386,9 +386,9 @@ public class MultiShrinkScroller extends FrameLayout {
                 } else {
                     // Set the width of mFullNameView as if it was nested inside
                     // mPhotoViewContainer.
-                    mFullNameView.setWidth(mPhotoViewContainer.getWidth()
+                    mFullNameView.setMaxWidth(mPhotoViewContainer.getWidth()
                             - 2 * mMaximumTitleMargin);
-                    mPhoneticNameView.setWidth(mPhotoViewContainer.getWidth()
+                    mPhoneticNameView.setMaxWidth(mPhotoViewContainer.getWidth()
                             - 2 * mMaximumTitleMargin);
                 }
 
@@ -416,6 +416,16 @@ public class MultiShrinkScroller extends FrameLayout {
 
     public void setTitle(String title, boolean isPhoneNumber) {
         mFullNameView.setText(title);
+        mFullNameView.setTextColor(mPhotoView.isBasedOffLetterTile()
+                ? getContext().getColor(R.color.expressive_heading) : Color.WHITE);
+        mPhoneticNameView.setTextColor(mPhotoView.isBasedOffLetterTile()
+                ? getContext().getColor(R.color.expressive_secondary) : Color.WHITE);
+        mTitleAndPhoneticNameView.post(() -> {
+            if (!mIsTwoPanel && mMaximumHeaderHeight > mMinimumHeaderHeight
+                    && mMaximumHeaderTextSize > 0 && isAttachedToWindow()) {
+                updateHeaderTextSizeAndMargin();
+            }
+        });
         // We have a phone number as "mFullNameView" so make it always LTR.
         if (isPhoneNumber) {
             mFullNameView.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -1064,9 +1074,11 @@ public class MultiShrinkScroller extends FrameLayout {
         mTitleAndPhoneticNameView.setPivotY(mMaximumHeaderTextSize / 2);
 
         final int toolbarHeight = mToolbar.getLayoutParams().height;
+        final int expandedHeight = mPhotoView.isBasedOffLetterTile()
+                ? getMaximumScrollableHeaderHeight() : mMaximumHeaderHeight;
         mPhotoTouchInterceptOverlay.setClickable(toolbarHeight != mMaximumHeaderHeight);
 
-        if (toolbarHeight >= mMaximumHeaderHeight) {
+        if (toolbarHeight >= expandedHeight) {
             // Everything is full size when the header is fully expanded.
             mTitleAndPhoneticNameView.setScaleX(1);
             mTitleAndPhoneticNameView.setScaleY(1);
@@ -1075,7 +1087,7 @@ public class MultiShrinkScroller extends FrameLayout {
         }
 
         final float ratio = (toolbarHeight  - mMinimumHeaderHeight)
-                / (float)(mMaximumHeaderHeight - mMinimumHeaderHeight);
+                / (float)Math.max(1, expandedHeight - mMinimumHeaderHeight);
         final float minimumSize = mInvisiblePlaceholderTextView.getHeight();
         float bezierOutput = mTextSizePathInterpolator.getInterpolation(ratio);
         float scale = (minimumSize + (mMaximumHeaderTextSize - minimumSize) * bezierOutput)
@@ -1123,8 +1135,13 @@ public class MultiShrinkScroller extends FrameLayout {
         // Need to add more to margin start if there is a start column
         int startColumnWidth = mStartColumn == null ? 0 : mStartColumn.getWidth();
 
-        titleLayoutParams.setMarginStart((int) (mCollapsedTitleStartMargin * (1 - x)
-                + mMaximumTitleMargin * x) + startColumnWidth);
+        final int backInset = getResources().getDimensionPixelSize(R.dimen.expressive_detail_back_size);
+        final int expandedMargin = mPhotoView.isBasedOffLetterTile()
+                ? Math.max(mMaximumTitleMargin,
+                        (mPhotoViewContainer.getWidth() - mTitleAndPhoneticNameView.getWidth()) / 2)
+                : mMaximumTitleMargin;
+        titleLayoutParams.setMarginStart((int) ((mCollapsedTitleStartMargin + backInset) * (1 - x)
+                + expandedMargin * x) + startColumnWidth);
         // How offset the title should be from the bottom of the toolbar
         final int pretendBottomMargin =  (int) (mCollapsedTitleBottomMargin * (1 - x)
                 + mMaximumTitleMargin * x) ;

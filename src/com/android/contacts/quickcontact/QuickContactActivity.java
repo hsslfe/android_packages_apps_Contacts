@@ -768,6 +768,7 @@ public class QuickContactActivity extends ContactsActivity {
         ViewUtil.addRectangularOutlineProvider(findViewById(R.id.toolbar_parent), getResources());
 
         final Toolbar toolbar = (Toolbar) findViewById(R.id.toolbar);
+        findViewById(R.id.expressive_detail_back).setOnClickListener(v -> finish());
         MoreContactUtils.setupEdgeToEdge(
                 this, new EdgeToEdgeInsetHandler(findViewById(R.id.toolbar_parent)));
         setActionBar(toolbar);
@@ -1043,6 +1044,8 @@ public class QuickContactActivity extends ContactsActivity {
 
         mPhotoView.setIsBusiness(mContactData.isDisplayNameFromOrganization());
         mPhotoSetter.setupContactPhoto(data, mPhotoView);
+        updateExpressiveToolbarTint();
+        invalidateOptionsMenu();
         extractAndApplyTintFromPhotoViewAsynchronously();
         final String displayName = ContactDisplayUtils.getDisplayName(this, data).toString();
         setHeaderNameText(
@@ -1156,6 +1159,7 @@ public class QuickContactActivity extends ContactsActivity {
         final List<List<Entry>> contactCardEntries = cp2DataCardModel.contactCardEntries;
         final List<List<Entry>> aboutCardEntries = cp2DataCardModel.aboutCardEntries;
         final String customAboutCardName = cp2DataCardModel.customAboutCardName;
+        bindExpressiveQuickActions(contactCardEntries);
 
         if (contactCardEntries.size() > 0) {
             mContactCard.initialize(
@@ -2308,11 +2312,119 @@ public class QuickContactActivity extends ContactsActivity {
         }.execute();
     }
 
+    private void tintDetailMenuItem(MenuItem item) {
+        if (item != null && item.getIcon() != null && mPhotoView != null) {
+            final Drawable icon = item.getIcon().mutate();
+            icon.setTint(mPhotoView.isBasedOffLetterTile()
+                    ? getColor(R.color.expressive_heading) : Color.WHITE);
+            item.setIcon(icon);
+        }
+    }
+
+    private void updateExpressiveToolbarTint() {
+        final int color = mPhotoView.isBasedOffLetterTile()
+                ? getColor(R.color.expressive_heading) : Color.WHITE;
+        final android.widget.ImageButton back = findViewById(R.id.expressive_detail_back);
+        back.setColorFilter(color);
+        final Toolbar toolbar = findViewById(R.id.toolbar);
+        if (toolbar.getOverflowIcon() != null) {
+            final Drawable overflow = toolbar.getOverflowIcon().mutate();
+            overflow.setTint(color);
+            toolbar.setOverflowIcon(overflow);
+        }
+        final View decor = getWindow().getDecorView();
+        final int flags = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(mPhotoView.isBasedOffLetterTile()
+                && getResources().getBoolean(R.bool.expressive_light_bars)
+                ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+    }
+
+    private void bindExpressiveQuickActions(List<List<Entry>> groups) {
+        final android.widget.LinearLayout actions = findViewById(R.id.expressive_quick_actions);
+        if (actions == null) return;
+        actions.removeAllViews();
+        Entry phone = null;
+        Entry whatsapp = null;
+        int phoneCount = 0;
+        int whatsappCount = 0;
+        for (List<Entry> group : groups) {
+            for (Entry entry : group) {
+                final EntryContextMenuInfo info = entry.getEntryContextMenuInfo();
+                if (info != null && Phone.CONTENT_ITEM_TYPE.equals(info.getMimeType())) {
+                    phoneCount++;
+                    if (phone == null || info.isSuperPrimary()) phone = entry;
+                } else if (info != null && info.getMimeType() != null
+                        && info.getMimeType().endsWith(".whatsapp.profile")
+                        && entry.getIntent() != null) {
+                    whatsappCount++;
+                    whatsapp = entry;
+                }
+            }
+        }
+        // Do not guess a destination when there are several numbers without a default.
+        if (phone != null && (phoneCount == 1 || phone.getEntryContextMenuInfo().isSuperPrimary())) {
+            addExpressiveAction(actions, phone, phone.getIntent(), phone.getIcon(),
+                    R.string.expressive_detail_call, true);
+            if (phone.getThirdAction() == Entry.ACTION_INTENT && phone.getThirdIntent() != null
+                    && phone.getThirdIntent().getIntExtra(EXTRA_ACTION_TYPE, ActionType.UNKNOWN_ACTION)
+                            == ActionType.VIDEOCALL) {
+                addExpressiveAction(actions, phone, phone.getThirdIntent(), phone.getThirdIcon(),
+                        R.string.expressive_detail_video, false);
+            }
+            addExpressiveAction(actions, phone, phone.getAlternateIntent(), phone.getAlternateIcon(),
+                    R.string.expressive_detail_message, false);
+        }
+        // Reuse the actual third-party contact action, not an invented deep link.
+        if (whatsappCount == 1 && whatsapp != null) {
+            addExpressiveAction(actions, whatsapp, whatsapp.getIntent(), whatsapp.getIcon(),
+                    R.string.expressive_detail_whatsapp, false);
+        }
+        actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void addExpressiveAction(android.widget.LinearLayout row, Entry entry,
+            Intent intent, Drawable icon, int label, boolean primary) {
+        if (intent == null || icon == null) return;
+        final android.widget.TextView tile = new android.widget.TextView(this);
+        final int densitySize = getResources().getDimensionPixelSize(R.dimen.expressive_detail_back_size);
+        final int gap = Math.round(4 * getResources().getDisplayMetrics().density);
+        final int iconSize = densitySize / 2;
+        final int foreground = getColor(primary ? R.color.expressive_art_icon : R.color.expressive_accent);
+        final Drawable actionIcon = icon.getConstantState() != null
+                ? icon.getConstantState().newDrawable(getResources()).mutate() : icon;
+        // Preserve third-party icon colors; only tint native contact icons.
+        if (label != R.string.expressive_detail_whatsapp && actionIcon != icon) {
+            actionIcon.setTint(foreground);
+        }
+        actionIcon.setBounds(0, 0, iconSize, iconSize);
+        tile.setCompoundDrawables(null, actionIcon, null, null);
+        tile.setCompoundDrawablePadding(gap * 2);
+        tile.setText(label);
+        tile.setTextSize(12);
+        tile.setTextColor(getColor(primary ? R.color.expressive_art_icon : R.color.expressive_heading));
+        tile.setGravity(android.view.Gravity.CENTER);
+        tile.setPadding(gap, gap * 3, gap, gap * 3);
+        tile.setMinHeight(densitySize + gap * 6);
+        tile.setBackgroundResource(primary ? R.drawable.expressive_detail_primary_action
+                : R.drawable.expressive_detail_secondary_action);
+        tile.setContentDescription(getString(label) + ", " + entry.getHeader());
+        tile.setTag(new EntryTag(entry.getId(), intent));
+        tile.setOnClickListener(mEntryClickHandler);
+        tile.setFocusable(true);
+        final android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        if (row.getChildCount() > 0) lp.setMarginStart(gap * 2);
+        row.addView(tile, lp);
+    }
+
     private void setThemeColor(MaterialPalette palette) {
         // If the color is invalid, use the predefined default
-        mColorFilterColor = palette.mPrimaryColor;
-        mScroller.setHeaderTintColor(mColorFilterColor);
-        mStatusBarColor = palette.mSecondaryColor;
+        final boolean expressiveAvatar = mPhotoView != null && mPhotoView.isBasedOffLetterTile();
+        mColorFilterColor = getColor(R.color.expressive_accent);
+        mScroller.setHeaderTintColor(expressiveAvatar
+                ? getColor(R.color.background_primary) : palette.mPrimaryColor);
+        mStatusBarColor = expressiveAvatar ? getColor(R.color.background_primary) : palette.mSecondaryColor;
         updateStatusBarColor();
 
         mColorFilter = new PorterDuffColorFilter(mColorFilterColor, PorterDuff.Mode.SRC_ATOP);
@@ -2509,6 +2621,7 @@ public class QuickContactActivity extends ContactsActivity {
                 mContactData.isDirectoryEntry(),
                 mContactData.isUserProfile(),
                 !isStarred);
+        tintDetailMenuItem(starredMenuItem);
 
         // Now perform the real save
         final Intent intent =
@@ -2703,6 +2816,9 @@ public class QuickContactActivity extends ContactsActivity {
 
             final MenuItem helpMenu = menu.findItem(R.id.menu_help);
             helpMenu.setVisible(HelpUtils.isHelpAndFeedbackAvailable());
+            tintDetailMenuItem(starredMenuItem);
+            tintDetailMenuItem(editMenuItem);
+            updateExpressiveToolbarTint();
 
             return true;
         }
