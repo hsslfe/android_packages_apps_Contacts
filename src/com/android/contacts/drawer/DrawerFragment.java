@@ -237,6 +237,7 @@ public class DrawerFragment extends Fragment implements AccountsListener {
         super.onPause();
         if (mObserver != null) {
             getActivity().getContentResolver().unregisterContentObserver(mObserver);
+            mObserver = null;
         }
     }
 
@@ -284,6 +285,7 @@ public class DrawerFragment extends Fragment implements AccountsListener {
                 mListener.onCreateLabelButtonClicked();
             } else if (viewId == R.id.nav_emergency) {
                 mListener.onEmergencyViewSelected();
+                return; // The activity handles drawer closure before the external launch.
             } else if (viewId == R.id.nav_settings) {
                 // The activity closes the drawer as part of launching Settings.
                 mListener.onOpenSettings();

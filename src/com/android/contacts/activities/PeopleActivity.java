@@ -199,6 +199,11 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private AccountWithDataSet mNewGroupAccount;
 
     private Object mStatusChangeListenerHandle;
+    private boolean mUiResumed;
+    private boolean mReturningFromEmergency;
+    private int mSyncCheckGeneration;
+    private boolean mSyncCheckRunning;
+    private boolean mSyncCheckPending;
 
     private final Handler mHandler = new Handler();
 
@@ -214,7 +219,13 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     // Update sync status for accounts in current ContactListFilter
     private void onSyncStateUpdated() {
-        if (isListFragmentInSearchMode() || isListFragmentInSelectionMode()) {
+        if (!mUiResumed || !isSafeToCommitTransactions() || isFinishing() || isDestroyed()
+                || mContactsListFragment == null || isInSecondLevel() || getSettingsPanel() != null
+                || isListFragmentInSearchMode() || isListFragmentInSelectionMode()) {
+            return;
+        }
+        if (mSyncCheckRunning) {
+            mSyncCheckPending = true;
             return;
         }
 
@@ -229,21 +240,44 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 return;
             }
 
-            final List<AccountWithDataSet> accounts;
-            if (filter.filterType == ContactListFilter.FILTER_TYPE_ACCOUNT &&
-                    filter.isGoogleAccountType()) {
-                accounts = Collections.singletonList(new AccountWithDataSet(filter.accountName,
-                        filter.accountType, null));
-            } else if (filter.shouldShowSyncState()) {
-                accounts = AccountInfo.extractAccounts(
-                        mAccountTypeManager.getWritableGoogleAccounts());
-            } else {
-                accounts = Collections.emptyList();
-            }
-            if (SyncUtil.isAnySyncing(accounts)) {
-                return;
-            }
-            swipeRefreshLayout.setRefreshing(false);
+            if (!swipeRefreshLayout.isRefreshing()) return;
+            final int generation = mSyncCheckGeneration;
+            mSyncCheckRunning = true;
+            android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                boolean syncing = true;
+                try {
+                    final List<AccountWithDataSet> accounts;
+                    if (filter.filterType == ContactListFilter.FILTER_TYPE_ACCOUNT
+                            && filter.isGoogleAccountType()) {
+                        accounts = Collections.singletonList(new AccountWithDataSet(
+                                filter.accountName, filter.accountType, null));
+                    } else if (filter.shouldShowSyncState()) {
+                        accounts = AccountInfo.extractAccounts(
+                                mAccountTypeManager.getWritableGoogleAccounts());
+                    } else {
+                        accounts = Collections.emptyList();
+                    }
+                    syncing = SyncUtil.isAnySyncing(accounts);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Unable to read contacts sync status", e);
+                }
+                final boolean stillSyncing = syncing;
+                mHandler.post(() -> {
+                    mSyncCheckRunning = false;
+                    if (generation == mSyncCheckGeneration && mUiResumed
+                            && !isFinishing() && !isDestroyed()
+                            && isSafeToCommitTransactions() && mContactsListFragment != null
+                            && mContactsListFragment.getSwipeRefreshLayout() == swipeRefreshLayout
+                            && filter.equals(mContactListFilterController.getFilter())
+                            && !stillSyncing) {
+                        swipeRefreshLayout.setRefreshing(false);
+                    }
+                    if (mSyncCheckPending) {
+                        mSyncCheckPending = false;
+                        onSyncStateUpdated();
+                    }
+                });
+            });
         }
     }
 
@@ -263,8 +297,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private final ProviderStatusListener mProviderStatusListener = new ProviderStatusListener() {
         @Override
         public void onProviderStatusChange() {
-            // TODO see if it works with drawer fragment.
-            updateViewConfiguration(false);
+            if (mUiResumed && isSafeToCommitTransactions()) updateViewConfiguration(false);
         }
     };
 
@@ -510,7 +543,13 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
     @Override
     protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (isFinishing() || isDestroyed() || mContactsListFragment == null) return;
         final String action = intent.getAction();
+        // A launcher re-entry after ICE is not a new contacts search or filter request.
+        if (Intent.ACTION_MAIN.equals(action) && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            return;
+        }
         if (GroupUtil.ACTION_CREATE_GROUP.equals(action)) {
             mGroupUri = intent.getData();
             if (mGroupUri == null) {
@@ -551,7 +590,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         mContactListFilterController.checkFilterValidity(false);
 
-        if (!isInSecondLevel()) {
+        if (!isInSecondLevel() && mContactsListFragment.canSetActionBar()) {
             // Re-initialize ActionBarAdapter because {@link #onNewIntent(Intent)} doesn't invoke
             // {@link Fragment#onActivityCreated(Bundle)} where we initialize ActionBarAdapter
             // initially.
@@ -680,14 +719,20 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onPause() {
+        mUiResumed = false;
+        ++mSyncCheckGeneration;
+        mSyncCheckPending = false;
         mProviderStatusWatcher.stop();
 
-        LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
-
+        if (mSaveServiceListener != null) {
+            LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
+            mSaveServiceListener = null;
+        }
+        if (mStatusChangeListenerHandle != null) {
+            ContentResolver.removeStatusChangeListener(mStatusChangeListenerHandle);
+            mStatusChangeListenerHandle = null;
+        }
         super.onPause();
-
-        ContentResolver.removeStatusChangeListener(mStatusChangeListenerHandle);
-        onSyncStateUpdated();
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
@@ -699,6 +744,17 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @Override
     protected void onResume() {
         super.onResume();
+        mUiResumed = true;
+        if (mDrawerLayout == null || mContactsListFragment == null || isFinishing()) return;
+        if (mReturningFromEmergency) {
+            mReturningFromEmergency = false;
+            // An external activity can pause the drawer in the middle of settling.
+            // Finish the hidden drawer before accepting touches on the resumed page.
+            if (mDrawerLayout.isDrawerVisible(GravityCompat.START)) {
+                mDrawerLayout.closeDrawer(GravityCompat.START, false);
+            }
+            if (mDrawerFragment != null) mDrawerFragment.clearTransientPressState();
+        }
 
         updateStatusBarBackground();
 
@@ -790,7 +846,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void updateViewConfiguration(boolean forceUpdate) {
-        int providerStatus = mProviderStatusWatcher.getProviderStatus();
+        if (!mUiResumed || !isSafeToCommitTransactions() || isFinishing()
+                || isDestroyed() || mContactsListFragment == null) return;
+        int providerStatus = mProviderStatusWatcher.getProviderStatusNonBlocking();
         if (!forceUpdate && (mProviderStatus != null)
                 && (mProviderStatus.equals(providerStatus))) return;
         mProviderStatus = providerStatus;
@@ -916,6 +974,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void onBackPressedGroupView() {
+        if (mMembersFragment == null || mMembersFragment.getActionBarAdapter() == null) {
+            switchToAllContacts();
+            return;
+        }
         if (mMembersFragment.isEditMode()) {
             mMembersFragment.exitEditMode();
         } else if (mMembersFragment.getActionBarAdapter().isSelectionMode()) {
@@ -1392,8 +1454,22 @@ public class PeopleActivity extends AppCompatContactsActivity implements
      */
     @Override
     public void onEmergencyViewSelected() {
-        ImplicitIntentsUtil.startActivityOutsideApp(this,
-                ImplicitIntentsUtil.getIntentForEmergencyInfo(this));
+        if (!mUiResumed || isFinishing() || isDestroyed() || mReturningFromEmergency) return;
+        final Intent intent = ImplicitIntentsUtil.getIntentForEmergencyInfo(this);
+        if (intent == null) {
+            closeDrawer();
+            return;
+        }
+        closeDrawer();
+        try {
+            // ICE belongs to the system Emergency Information app. Keep the current
+            // Contacts activity/task intact and let the system handle its back stack.
+            mReturningFromEmergency = true;
+            startActivity(intent);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            mReturningFromEmergency = false;
+            Log.w(TAG, "Unable to open Emergency Information", e);
+        }
     }
 
     public boolean isGroupView() {

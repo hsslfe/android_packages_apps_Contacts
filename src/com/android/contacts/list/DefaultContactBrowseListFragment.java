@@ -249,6 +249,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private Future<List<AccountInfo>> mWritableAccountsFuture;
 
     private boolean mCanInsertIntoLocalAccounts;
+    private int mLocalAccountCheckGeneration;
 
     private final ActionBarAdapter.Listener mActionBarListener =
             new ActionBarAdapter.Listener() {
@@ -904,8 +905,23 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
                 AccountTypeManager.getInstance(getContext())
                         .filterAccountsAsync(AccountTypeManager.writableFilter());
 
-        mCanInsertIntoLocalAccounts =
-                new ContactsPreferences(getActivity()).canInsertIntoLocalAccounts();
+        final int generation = ++mLocalAccountCheckGeneration;
+        final android.content.Context appContext = getActivity().getApplicationContext();
+        android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+            final boolean canInsert;
+            try {
+                canInsert = new ContactsPreferences(appContext).canInsertIntoLocalAccounts();
+            } catch (RuntimeException e) {
+                android.util.Log.w("Contacts", "Unable to read default account state", e);
+                return;
+            }
+            mHandler.post(() -> {
+                if (generation != mLocalAccountCheckGeneration || !isAdded() || !isResumed()
+                        || getView() == null) return;
+                mCanInsertIntoLocalAccounts = canInsert;
+                onFabDependencyChanged();
+            });
+        });
         onFabDependencyChanged();
     }
 
@@ -915,7 +931,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
 
     private void onFabDependencyChanged() {
-        if (mActivity != null
+        if (mActivity != null && isAdded() && isResumed() && getView() != null
+                && !mActivity.isInSecondLevel()
                 && mActionBarAdapter != null
                 && !mActionBarAdapter.isSelectionMode()
                 && !isSearchMode()) {
@@ -1420,6 +1437,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     @Override
     public void onPause() {
+        ++mLocalAccountCheckGeneration;
         mOptionsMenuContactsAvailable = false;
         super.onPause();
     }
