@@ -80,7 +80,9 @@ final class ExpressiveAlphabetIndex extends View {
                 + 2 * fullStep / (1f - .5f / LETTERS.length());
         final float top = Math.max(expandedTop,
                 rowLocation[1] - railLocation[1] + 3 * density);
-        final float right = getWidth() - density;
+        // Place the entire rail as far right as possible without clipping the
+        // half-dp outline. Keep its drawing and touch bounds in the same rect.
+        final float right = getWidth() - .25f * density;
         if (end <= top) {
             rail.setEmpty();
             return;
