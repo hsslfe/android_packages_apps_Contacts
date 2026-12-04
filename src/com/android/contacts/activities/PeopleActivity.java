@@ -93,7 +93,6 @@ import com.android.contacts.logging.ScreenEvent.ScreenType;
 import com.android.contacts.model.AccountTypeManager;
 import com.android.contacts.model.account.AccountInfo;
 import com.android.contacts.model.account.AccountWithDataSet;
-import com.android.contacts.preference.ContactsPreferenceActivity;
 import com.android.contacts.preference.SettingsPanelFragment;
 import com.android.contacts.interactions.ImportDialogFragment;
 import com.android.contacts.util.AccountSelectionUtil;
@@ -1313,12 +1312,18 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     public void onOpenSettings() {
         if (getSettingsPanel() != null || isFinishing() || isDestroyed()
                 || !isSafeToCommitTransactions()) return;
-        // Match Messaging: a normal activity launch uses the system page transition.
-        // Keep the standalone settings activity's existing non-predictive Back policy.
-        final Intent intent = new Intent(this, ContactsPreferenceActivity.class);
-        intent.putExtra(ContactsPreferenceActivity.EXTRA_NEW_LOCAL_PROFILE,
-                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE);
-        startActivity(intent);
+        mSettingsPreviousDrawerLock = mDrawerLayout.getDrawerLockMode(GravityCompat.START);
+        updateSettingsPanelVisibility(true);
+        final SettingsPanelFragment panel = SettingsPanelFragment.newInstance(
+                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE, areContactsAvailable());
+        getFragmentManager().beginTransaction()
+                .add(R.id.settings_panel_container, panel, TAG_SETTINGS_PANEL).commit();
+        getFragmentManager().executePendingTransactions();
+        updateSettingsBackCallback(true);
+        // The destination is already rendered underneath the drawer, like group navigation.
+        // Only the normal drawer animation is needed; there is no activity-open transition.
+        closeDrawer();
+        lockDrawerForSettings();
     }
 
     private SettingsPanelFragment getSettingsPanel() {
