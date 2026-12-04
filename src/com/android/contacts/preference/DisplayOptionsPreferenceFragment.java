@@ -147,7 +147,6 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     private SaveServiceResultListener mSaveServiceListener;
 
     private List<AccountInfo> accounts = Collections.emptyList();
-    private int mDefaultAccountSummaryGeneration;
 
     private final LoaderManager.LoaderCallbacks<Cursor> mProfileLoaderListener =
             new LoaderManager.LoaderCallbacks<Cursor>() {
@@ -270,6 +269,7 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
         if (defaultAccountPreference != null) {
             defaultAccountPreference.setOnPreferenceClickListener(this);
+            defaultAccountPreference.setSummary(getDefaultAccountSummary());
         }
     }
 
@@ -278,12 +278,10 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         super.onActivityCreated(savedInstanceState);
         getLoaderManager().initLoader(LOADER_PROFILE, null, mProfileLoaderListener);
         AccountsLoader.loadAccounts(this, LOADER_ACCOUNTS, AccountTypeManager.writableFilter());
-        refreshDefaultAccountSummary();
     }
 
     @Override
     public void onDestroyView() {
-        ++mDefaultAccountSummaryGeneration;
         super.onDestroyView();
         LocalBroadcastManager.getInstance(getActivity()).unregisterReceiver(mSaveServiceListener);
         mRootView = null;
@@ -345,7 +343,8 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     public void onAccountsLoaded(List<AccountInfo> accounts) {
         // Hide accounts preferences if no writable accounts exist
         this.accounts = accounts;
-        refreshDefaultAccountSummary();
+        final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
+        defaultAccountPreference.setSummary(getDefaultAccountSummary());
     }
 
     @Override
@@ -438,7 +437,7 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         } else if (requestCode == REQUEST_CODE_SET_DEFAULT_ACCOUNT_CP2) {
             final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
             if (defaultAccountPreference != null) {
-                refreshDefaultAccountSummary();
+                defaultAccountPreference.setSummary(getDefaultAccountSummary());
             }
         } else {
             super.onActivityResult(requestCode, resultCode, data);
@@ -463,31 +462,16 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         }
     }
 
-    private void refreshDefaultAccountSummary() {
-        final Activity activity = getActivity();
-        if (activity == null || mRootView == null
-                || findPreference(KEY_DEFAULT_ACCOUNT) == null) return;
-        final Context appContext = activity.getApplicationContext();
-        final List<AccountInfo> snapshot = new java.util.ArrayList<>(accounts);
-        final int generation = ++mDefaultAccountSummaryGeneration;
-        android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
-            CharSequence summary = null;
-            try {
-                final AccountWithDataSet account =
-                        new ContactsPreferences(appContext).getDefaultAccount();
-                final AccountInfo info = AccountInfo.getAccount(snapshot, account);
-                if (info != null) summary = info.getNameLabel();
-            } catch (RuntimeException e) {
-                android.util.Log.w("ContactsSettings", "Unable to read default account", e);
-            }
-            final CharSequence result = summary;
-            activity.runOnUiThread(() -> {
-                if (generation != mDefaultAccountSummaryGeneration || !isAdded()
-                        || mRootView == null || getActivity() != activity) return;
-                final Preference preference = findPreference(KEY_DEFAULT_ACCOUNT);
-                if (preference != null) preference.setSummary(result);
-            });
-        });
+    private CharSequence getDefaultAccountSummary() {
+        ContactsPreferences preferences = new ContactsPreferences(getContext());
+        AccountWithDataSet defaultAccountWithDataSet = preferences.getDefaultAccount();
+        AccountInfo defaultAccountInfo =
+                AccountInfo.getAccount(accounts, defaultAccountWithDataSet);
+        if (defaultAccountInfo != null) {
+            return defaultAccountInfo.getNameLabel();
+        } else {
+            return null;
+        }
     }
 
     private class SaveServiceResultListener extends BroadcastReceiver {

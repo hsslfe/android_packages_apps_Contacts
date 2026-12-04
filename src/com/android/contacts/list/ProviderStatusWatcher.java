@@ -71,7 +71,7 @@ public class ProviderStatusWatcher extends ContentObserver {
 
     /** Last known provider status.  This can be changed on a worker thread.
      *  See {@link ProviderStatus#STATUS} */
-    private volatile Integer mProviderStatus;
+    private Integer mProviderStatus;
 
     private final ArrayList<ProviderStatusListener> mListeners = Lists.newArrayList();
 
@@ -87,7 +87,7 @@ public class ProviderStatusWatcher extends ContentObserver {
      */
     public synchronized static ProviderStatusWatcher getInstance(Context context) {
         if (sInstance == null) {
-            sInstance = new ProviderStatusWatcher(context.getApplicationContext());
+            sInstance = new ProviderStatusWatcher(context);
         }
         return sInstance;
     }
@@ -112,7 +112,7 @@ public class ProviderStatusWatcher extends ContentObserver {
             Log.d(TAG, "notifyListeners: " + mListeners.size());
         }
         if (isStarted()) {
-            for (ProviderStatusListener listener : new ArrayList<>(mListeners)) {
+            for (ProviderStatusListener listener : mListeners) {
                 listener.onProviderStatusChange();
             }
         }
@@ -184,14 +184,6 @@ public class ProviderStatusWatcher extends ContentObserver {
         return mProviderStatus;
     }
 
-    /** Read the latest status without ever waiting on the UI thread. */
-    public int getProviderStatusNonBlocking() {
-        final Integer status = mProviderStatus;
-        if (status != null) return status;
-        if (mLoaderTask == null) startLoading();
-        return ProviderStatusCompat.STATUS_BUSY;
-    }
-
     private void waitForLoaded() {
         if (mProviderStatus == null) {
             if (mLoaderTask == null) {
@@ -200,7 +192,7 @@ public class ProviderStatusWatcher extends ContentObserver {
             }
             synchronized (mSignal) {
                 try {
-                    if (mProviderStatus == null) mSignal.wait(LOAD_WAIT_TIMEOUT_MS);
+                    mSignal.wait(LOAD_WAIT_TIMEOUT_MS);
                 } catch (InterruptedException ignore) {
                 }
             }
