@@ -183,7 +183,8 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     public void onAttach(Activity activity) {
         super.onAttach(activity);
         try {
-            mListener = (ProfileListener) activity;
+            mListener = getParentFragment() instanceof ProfileListener
+                    ? (ProfileListener) getParentFragment() : (ProfileListener) activity;
         } catch (ClassCastException e) {
             throw new ClassCastException(activity.toString() + " must implement ProfileListener");
         }
@@ -374,7 +375,11 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         final String prefKey = p.getKey();
 
         if (KEY_ABOUT.equals(prefKey)) {
-            ((ContactsPreferenceActivity) getActivity()).showAboutFragment();
+            if (getParentFragment() instanceof SettingsPanelFragment) {
+                ((SettingsPanelFragment) getParentFragment()).showAboutFragment();
+            } else {
+                ((ContactsPreferenceActivity) getActivity()).showAboutFragment();
+            }
             return true;
         } else if (KEY_IMPORT.equals(prefKey)) {
             ImportDialogFragment.show(getFragmentManager());
