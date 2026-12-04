@@ -143,8 +143,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private static final String KEY_CONTACTS_VIEW = "contactsView";
     private static final String KEY_NEW_GROUP_ACCOUNT = "newGroupAccount";
 
-    private static final long DRAWER_CLOSE_DELAY = 300L;
-
     private ContactsIntentResolver mIntentResolver;
     private ContactsRequest mRequest;
     private AccountTypeManager mAccountTypeManager;
@@ -1252,12 +1250,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     public void onOpenSettings() {
-        new Handler().postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                startActivity(createPreferenceIntent());
-            }
-        }, DRAWER_CLOSE_DELAY);
+        // Settings is a separate activity. Close the drawer without waiting for
+        // its animation, so the activity transition can start on this click.
+        if (mDrawerLayout.isDrawerVisible(GravityCompat.START)) {
+            mDrawerLayout.closeDrawer(GravityCompat.START, false);
+        }
+        startActivity(createPreferenceIntent());
     }
 
     @Override

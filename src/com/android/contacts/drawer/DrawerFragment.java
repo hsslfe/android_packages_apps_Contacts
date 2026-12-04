@@ -285,7 +285,9 @@ public class DrawerFragment extends Fragment implements AccountsListener {
             } else if (viewId == R.id.nav_emergency) {
                 mListener.onEmergencyViewSelected();
             } else if (viewId == R.id.nav_settings) {
+                // The activity closes the drawer as part of launching Settings.
                 mListener.onOpenSettings();
+                return;
             } else if (viewId == R.id.nav_help) {
                 mListener.onLaunchHelpFeedback();
             } else {
