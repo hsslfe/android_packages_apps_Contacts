@@ -26,4 +26,5 @@
     <string name="expressive_call_history_empty">No recent calls</string>
     <string name="expressive_call_history_duration">%1$d min %2$02d sec</string>
     <string name="expressive_call_history_seconds">%1$d sec</string>
+    <string name="expressive_open_navigation_menu">Open menu</string>
 </resources>

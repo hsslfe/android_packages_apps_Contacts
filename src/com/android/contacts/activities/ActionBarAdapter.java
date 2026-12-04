@@ -83,8 +83,12 @@ public class ActionBarAdapter implements OnCloseListener {
     public void setExpressiveSearchCollapsed(boolean collapsed) {
         mExpressiveSearchCollapsed = collapsed;
         if (!mSearchMode && !mSelectionMode) {
-            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
-            mToolbar.setNavigationContentDescription(R.string.navigation_drawer_open);
+            final boolean homePopup = mActivity instanceof PeopleActivity
+                    && !((PeopleActivity) mActivity).isInSecondLevel();
+            mToolbar.setNavigationIcon(homePopup ? R.drawable.expressive_navigation_menu
+                    : R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setNavigationContentDescription(homePopup
+                    ? R.string.expressive_open_navigation_menu : R.string.navigation_drawer_open);
             mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
         }
     }

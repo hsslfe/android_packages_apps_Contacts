@@ -71,6 +71,12 @@ public class DrawerFragment extends Fragment implements AccountsListener {
     private WelcomeContentObserver mObserver;
     private ListView mDrawerListView;
     private DrawerAdapter mDrawerAdapter;
+    // Null until the existing asynchronous profile loader supplies a result.
+    private Long mLoadedProfileId;
+
+    public Long getLoadedProfileId() {
+        return mLoadedProfileId;
+    }
     private ContactsView mCurrentContactsView;
     private DrawerFragmentListener mListener;
     // Transparent scrim drawn at the top of the drawer fragment.
@@ -159,10 +165,14 @@ public class DrawerFragment extends Fragment implements AccountsListener {
                 public void onLoadFinished(Loader<Cursor> loader, Cursor data) {
                     // Sending MyInfo information to DrawerAdapter
                     // when MyInfo exists(User registered MyInfo) or not.
-                    mDrawerAdapter.setProfile(ProfileLoader.getProfileItem(getActivity(), data));
+                    final com.android.contacts.profile.ProfileItem profile =
+                            ProfileLoader.getProfileItem(getActivity(), data);
+                    mLoadedProfileId = profile.HasProfile() ? profile.getContactId() : -1L;
+                    mDrawerAdapter.setProfile(profile);
                 }
 
                 public void onLoaderReset(Loader<Cursor> loader) {
+                    mLoadedProfileId = null;
                 }
             };
 

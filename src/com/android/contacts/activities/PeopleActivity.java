@@ -51,7 +51,10 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.KeyCharacterMap;
+import androidx.appcompat.view.ContextThemeWrapper;
+import androidx.appcompat.widget.PopupMenu;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -194,6 +197,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private android.window.OnBackInvokedCallback mSettingsBackCallback;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
+    private PopupMenu mNavigationPopup;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -395,6 +399,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 R.string.navigation_drawer_open, R.string.navigation_drawer_close);
         mToggle.getDrawerArrowDrawable().setColor(getColor(R.color.expressive_heading));
         mDrawerLayout.setDrawerListener(mToggle);
+        // Keep the fragment and its loaders, but disable the old sliding drawer.
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
         // Set fallback handler for when drawer is disabled.
         mToggle.setToolbarNavigationClickListener(new View.OnClickListener() {
             @Override
@@ -404,12 +410,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         });
 
         mToolbar.setNavigationOnClickListener(v -> {
-            if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
-                closeDrawer();
-            } else if (mToggle.isDrawerIndicatorEnabled()) {
-                if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) closeDrawer();
-                else if (mDrawerLayout.getDrawerLockMode(GravityCompat.START)
-                        != DrawerLayout.LOCK_MODE_LOCKED_CLOSED) openExpressiveDrawer();
+            if (mToggle.isDrawerIndicatorEnabled() && getSettingsPanel() == null
+                    && !isListFragmentInSearchMode() && !isListFragmentInSelectionMode()) {
+                openExpressiveDrawer();
             } else {
                 onBackPressed();
             }
@@ -680,6 +683,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onPause() {
+        dismissNavigationPopup();
         mProviderStatusWatcher.stop();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
@@ -739,6 +743,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onDestroy() {
+        dismissNavigationPopup();
         updateSettingsBackCallback(false);
         mProviderStatusWatcher.removeListener(mProviderStatusListener);
         mContactListFilterController.removeListener(mFilterListener);
@@ -875,6 +880,11 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @Override
     public void onBackPressed() {
         if (!isSafeToCommitTransactions()) {
+            return;
+        }
+
+        if (mNavigationPopup != null) {
+            dismissNavigationPopup();
             return;
         }
 
@@ -1175,9 +1185,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void setDrawerLockMode(boolean enabled) {
-        // Prevent drawer from being opened by sliding from the start of screen.
-        final int lockMode = enabled ? DrawerLayout.LOCK_MODE_UNLOCKED
-                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED;
+        // Home uses a popup. Keep the enabled flag for existing Home/Up state.
+        final int lockMode = DrawerLayout.LOCK_MODE_LOCKED_CLOSED;
         if (getSettingsPanel() != null) {
             mSettingsPreviousDrawerLock = lockMode;
         } else {
@@ -1189,6 +1198,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (enabled) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(false);
             mToggle.setDrawerIndicatorEnabled(true);
+            refreshHomeNavigationIcon();
         } else {
             mToggle.setDrawerIndicatorEnabled(false);
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -1204,12 +1214,15 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         super.onPostCreate(savedInstanceState);
         mToggle.syncState();
         if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
+        refreshHomeNavigationIcon();
     }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        dismissNavigationPopup();
         mToggle.onConfigurationChanged(newConfig);
+        refreshHomeNavigationIcon();
         updateStatusBarBackground();
     }
 
@@ -1333,7 +1346,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         getFragmentManager().beginTransaction().remove(panel).commit();
         getFragmentManager().executePendingTransactions();
         updateSettingsPanelVisibility(false);
-        mDrawerLayout.setDrawerLockMode(mSettingsPreviousDrawerLock);
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        refreshHomeNavigationIcon();
         invalidateOptionsMenu();
     }
 
@@ -1442,10 +1456,56 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         resetToolBarStatusBarColor();
     }
 
+    private void refreshHomeNavigationIcon() {
+        if (mToolbar == null || mToggle == null || !mToggle.isDrawerIndicatorEnabled()
+                || isInSecondLevel() || getSettingsPanel() != null
+                || isListFragmentInSearchMode() || isListFragmentInSelectionMode()) return;
+        mToolbar.setNavigationIcon(R.drawable.expressive_navigation_menu);
+        mToolbar.setNavigationContentDescription(R.string.expressive_open_navigation_menu);
+        mToolbar.getNavigationIcon().mutate().setTint(getColor(R.color.expressive_heading));
+    }
+
+    // Preserve existing callers, but use the same native AppCompat popup as Messaging.
     public void openExpressiveDrawer() {
-        if (getSettingsPanel() != null) return;
-        if (mDrawerFragment != null) mDrawerFragment.clearTransientPressState();
-        mDrawerLayout.openDrawer(GravityCompat.START);
+        if (getSettingsPanel() != null || isFinishing() || isDestroyed()
+                || !isSafeToCommitTransactions() || mNavigationPopup != null
+                || isListFragmentInSearchMode() || isListFragmentInSelectionMode()
+                || mToolbar == null || !mToolbar.isAttachedToWindow()) return;
+
+        final PopupMenu popup = new PopupMenu(
+                new ContextThemeWrapper(mToolbar.getContext(), R.style.ExpressiveNavigationPopupTheme),
+                mToolbar, Gravity.START);
+        popup.getMenu().add(0, R.id.nav_settings, 0, R.string.menu_settings);
+        popup.getMenu().add(0, R.id.nav_myprofile, 1, R.string.settings_my_info_title)
+                .setEnabled(mDrawerFragment != null && mDrawerFragment.getLoadedProfileId() != null);
+        popup.getMenu().add(0, R.id.nav_emergency, 2, R.string.menu_emergency_information_txt);
+        popup.setOnMenuItemClickListener(item -> {
+            if (isFinishing() || isDestroyed() || !isSafeToCommitTransactions()) return false;
+            if (item.getItemId() == R.id.nav_settings) {
+                onOpenSettings();
+                return true;
+            } else if (item.getItemId() == R.id.nav_myprofile) {
+                final Long profileId = mDrawerFragment == null
+                        ? null : mDrawerFragment.getLoadedProfileId();
+                if (profileId != null) onProfileViewSelected(profileId);
+                return true;
+            } else if (item.getItemId() == R.id.nav_emergency) {
+                onEmergencyViewSelected();
+                return true;
+            }
+            return false;
+        });
+        popup.setOnDismissListener(dismissed -> {
+            if (mNavigationPopup == dismissed) mNavigationPopup = null;
+        });
+        mNavigationPopup = popup;
+        popup.show();
+    }
+
+    private void dismissNavigationPopup() {
+        final PopupMenu popup = mNavigationPopup;
+        mNavigationPopup = null;
+        if (popup != null) popup.dismiss();
     }
 
     public void closeDrawer() {
