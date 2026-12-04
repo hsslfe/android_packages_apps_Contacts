@@ -297,6 +297,19 @@ public class DrawerFragment extends Fragment implements AccountsListener {
         }
     };
 
+    /** Finish old touch feedback before the hidden drawer is shown again. */
+    public void clearTransientPressState() {
+        if (mDrawerListView == null) return;
+        mDrawerListView.cancelPendingInputEvents();
+        mDrawerListView.setPressed(false);
+        for (int i = 0; i < mDrawerListView.getChildCount(); i++) {
+            final View child = mDrawerListView.getChildAt(i);
+            child.setPressed(false);
+            child.jumpDrawablesToCurrentState();
+        }
+        mDrawerListView.jumpDrawablesToCurrentState();
+    }
+
     public void setNavigationItemChecked(ContactsView contactsView) {
         mCurrentContactsView = contactsView;
         if (mDrawerAdapter != null) {

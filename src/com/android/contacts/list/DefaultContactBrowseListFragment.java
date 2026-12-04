@@ -170,11 +170,21 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         if (mAlphabetIndex != null) {
             final boolean show = usesHomeTabs() && !searching && mVisibleContactCount > 0;
             mAlphabetIndex.setVisibility(show ? View.VISIBLE : View.GONE);
-            // Keep the scrolling intro full width; only contact rows reserve rail space.
+            // The title and artwork remain full width; the search pill follows the cards.
             final int rightInset = show
                     ? Math.round(38 * getResources().getDisplayMetrics().density) : 0;
             if (getAdapter() instanceof DefaultContactListAdapter) {
                 ((DefaultContactListAdapter) getAdapter()).setAlphabetRailInset(rightInset);
+            }
+            if (mExpressiveSearch != null) {
+                final int cardInset = Math.round(8 * getResources().getDisplayMetrics().density);
+                final android.widget.LinearLayout.LayoutParams params =
+                        (android.widget.LinearLayout.LayoutParams) mExpressiveSearch.getLayoutParams();
+                if (params.leftMargin != cardInset || params.rightMargin != cardInset + rightInset) {
+                    params.setMargins(cardInset, params.topMargin, cardInset + rightInset,
+                            params.bottomMargin);
+                    mExpressiveSearch.setLayoutParams(params);
+                }
             }
         }
     }

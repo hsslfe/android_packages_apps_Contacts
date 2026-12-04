@@ -186,6 +186,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     /** Navigation drawer related */
     private DrawerLayout mDrawerLayout;
     private DrawerFragment mDrawerFragment;
+    private boolean mOpenSettingsAfterDrawerClose;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
 
@@ -314,8 +315,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         @Override
         public void onDrawerClosed(View view) {
             super.onDrawerClosed(view);
+            if (mDrawerFragment != null) mDrawerFragment.clearTransientPressState();
             if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
             invalidateOptionsMenu();
+            launchPendingSettingsIfDrawerClosed();
         }
 
         @Override
@@ -324,6 +327,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             // Set transparent status bar when drawer starts to move.
             if (newState != DrawerLayout.STATE_IDLE) {
                 updateStatusBarBackground();
+            } else {
+                launchPendingSettingsIfDrawerClosed();
             }
         }
     }
@@ -662,6 +667,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onPause() {
+        mOpenSettingsAfterDrawerClose = false;
         mProviderStatusWatcher.stop();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
@@ -1250,12 +1256,23 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     public void onOpenSettings() {
-        // Settings is a separate activity. Close the drawer without waiting for
-        // its animation, so the activity transition can start on this click.
+        if (mOpenSettingsAfterDrawerClose || isFinishing() || isDestroyed()) return;
         if (mDrawerLayout.isDrawerVisible(GravityCompat.START)) {
-            mDrawerLayout.closeDrawer(GravityCompat.START, false);
+            // Let the drawer finish its own animation, rather than guessing its duration.
+            mOpenSettingsAfterDrawerClose = true;
+            mDrawerLayout.closeDrawer(GravityCompat.START);
+        } else {
+            startActivity(createPreferenceIntent());
         }
-        startActivity(createPreferenceIntent());
+    }
+
+    private void launchPendingSettingsIfDrawerClosed() {
+        if (!mOpenSettingsAfterDrawerClose
+                || mDrawerLayout.isDrawerVisible(GravityCompat.START)) return;
+        mOpenSettingsAfterDrawerClose = false;
+        if (!isFinishing() && !isDestroyed()) {
+            startActivity(createPreferenceIntent());
+        }
     }
 
     @Override
@@ -1350,6 +1367,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void openExpressiveDrawer() {
+        if (mOpenSettingsAfterDrawerClose) return;
+        if (mDrawerFragment != null) mDrawerFragment.clearTransientPressState();
         mDrawerLayout.openDrawer(GravityCompat.START);
     }
 
