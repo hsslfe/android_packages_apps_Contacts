@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ListView;
@@ -16,6 +17,8 @@ final class ExpressiveAlphabetIndex extends View {
     private final ListView list;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rail = new RectF();
+    private final int[] rowLocation = new int[2];
+    private final int[] railLocation = new int[2];
     private final float density;
     private final int foreground, accent, onAccent, surface, outline;
     private final int[] positions = new int[27];
@@ -26,11 +29,16 @@ final class ExpressiveAlphabetIndex extends View {
         super(context);
         this.list = list;
         density = getResources().getDisplayMetrics().density;
-        foreground = context.getColor(R.color.expressive_heading);
+        foreground = context.getColor(R.color.expressive_accent);
         accent = context.getColor(R.color.expressive_art_container);
         onAccent = context.getColor(R.color.expressive_art_icon);
         surface = context.getColor(R.color.expressive_surface);
         outline = context.getColor(R.color.expressive_secondary);
+        // This custom canvas already resolves night-qualified resources. Automatic
+        // Force Dark can invert the filled rail without correcting its text.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            setForceDarkAllowed(false);
+        }
         Arrays.fill(positions, -1);
         setContentDescription(context.getString(R.string.expressive_alphabet_index));
     }
@@ -44,11 +52,34 @@ final class ExpressiveAlphabetIndex extends View {
     }
 
     private void updateRail() {
-        float right = getWidth() - 4 * density;
-        float end = Math.max(0, getHeight() - 112 * density);
-        float available = Math.max(0, end - getHeight() * .34f);
-        float height = Math.min(27 * 14 * density + 8 * density, available);
-        rail.set(right - 21 * density, end - height, right, end);
+        // Keep the touch geometry fixed during a drag, even when the list jumps.
+        if (active >= 0) return;
+        View firstContact = null;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            final View child = list.getChildAt(i);
+            if (child instanceof ContactListItemView && child.getBottom() > 0) {
+                firstContact = child;
+                break;
+            }
+        }
+        if (firstContact == null || getHeight() <= 0) {
+            rail.setEmpty();
+            return;
+        }
+
+        // The contact card drawable is inset 3dp at its top. Align the rail with
+        // that visible edge, not a percentage of the screen or the intro header.
+        firstContact.getLocationInWindow(rowLocation);
+        getLocationInWindow(railLocation);
+        final float top = Math.max(4 * density,
+                rowLocation[1] - railLocation[1] + 3 * density);
+        final float right = getWidth() - 4 * density;
+        final float end = getHeight() - 112 * density;
+        if (end <= top) {
+            rail.setEmpty();
+            return;
+        }
+        rail.set(right - 21 * density, top, right, end);
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -63,11 +94,11 @@ final class ExpressiveAlphabetIndex extends View {
         canvas.drawRoundRect(rail, 11 * density, 11 * density, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(.5f * density);
-        paint.setColor((outline & 0x00ffffff) | 0x50000000);
+        paint.setColor((outline & 0x00ffffff) | 0x80000000);
         canvas.drawRoundRect(rail, 11 * density, 11 * density, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(Math.min(10 * density, step * .82f));
+        paint.setTextSize(Math.min(11 * density, step * .82f));
         for (int i = 0; i < 27; i++) {
             float y = start + (i + .5f) * step;
             if (i == active) {
@@ -75,7 +106,7 @@ final class ExpressiveAlphabetIndex extends View {
                 canvas.drawCircle(center, y, Math.min(step / 2, 9 * density), paint);
             }
             paint.setColor(i == active ? onAccent : foreground);
-            paint.setAlpha(i == active || positions[i] >= 0 ? 255 : 150);
+            paint.setAlpha(i == active || positions[i] >= 0 ? 255 : 200);
             canvas.drawText(LETTERS.substring(i, i + 1), center,
                     y - (paint.ascent() + paint.descent()) / 2, paint);
         }
