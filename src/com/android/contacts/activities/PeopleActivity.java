@@ -375,7 +375,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     public PeopleActivity() {
         mInstanceId = sNextInstanceId.getAndIncrement();
         mIntentResolver = new ContactsIntentResolver(this);
-        mProviderStatusWatcher = ProviderStatusWatcher.getInstance(this);
     }
 
     @Override
@@ -398,6 +397,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         setTheme(R.style.PeopleActivityTheme);
         super.onCreate(savedState);
 
+        // Activity constructors run before attachBaseContext(). The process-wide watcher
+        // must only resolve its application context after the Activity is attached.
+        mProviderStatusWatcher = ProviderStatusWatcher.getInstance(this);
         mAccountTypeManager = AccountTypeManager.getInstance(this);
         mContactListFilterController = ContactListFilterController.getInstance(this);
 
@@ -722,7 +724,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mUiResumed = false;
         ++mSyncCheckGeneration;
         mSyncCheckPending = false;
-        mProviderStatusWatcher.stop();
+        if (mProviderStatusWatcher != null) mProviderStatusWatcher.stop();
 
         if (mSaveServiceListener != null) {
             LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
@@ -796,7 +798,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @Override
     protected void onDestroy() {
         updateSettingsBackCallback(false);
-        mProviderStatusWatcher.removeListener(mProviderStatusListener);
+        if (mProviderStatusWatcher != null) {
+            mProviderStatusWatcher.removeListener(mProviderStatusListener);
+        }
         mContactListFilterController.removeListener(mFilterListener);
         super.onDestroy();
     }
