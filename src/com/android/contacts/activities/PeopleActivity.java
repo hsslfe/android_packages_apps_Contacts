@@ -510,7 +510,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
     @Override
     protected void onNewIntent(Intent intent) {
-        if (getSettingsPanel() != null) dismissSettingsPanel();
         final String action = intent.getAction();
         if (GroupUtil.ACTION_CREATE_GROUP.equals(action)) {
             mGroupUri = intent.getData();
@@ -1323,19 +1322,18 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (getSettingsPanel() != null && !mDrawerLayout.isDrawerVisible(GravityCompat.START)
                 && mDrawerLayout.getDrawerLockMode(GravityCompat.START)
                 != DrawerLayout.LOCK_MODE_LOCKED_CLOSED) {
-            mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED,
-                    GravityCompat.START);
+            mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
         }
     }
 
     private void dismissSettingsPanel() {
         final SettingsPanelFragment panel = getSettingsPanel();
-        if (panel == null) return;
+        if (panel == null || !isSafeToCommitTransactions()) return;
         updateSettingsBackCallback(false);
         getFragmentManager().beginTransaction().remove(panel).commit();
         getFragmentManager().executePendingTransactions();
         updateSettingsPanelVisibility(false);
-        mDrawerLayout.setDrawerLockMode(mSettingsPreviousDrawerLock, GravityCompat.START);
+        mDrawerLayout.setDrawerLockMode(mSettingsPreviousDrawerLock);
         invalidateOptionsMenu();
     }
 
