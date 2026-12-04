@@ -172,7 +172,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             final boolean show = usesHomeTabs() && !searching && mVisibleContactCount > 0;
             mAlphabetIndex.setVisibility(show ? View.VISIBLE : View.GONE);
             final int right = mOriginalListPaddingRight + (show
-                    ? Math.round(36 * getResources().getDisplayMetrics().density) : 0);
+                    ? Math.round(38 * getResources().getDisplayMetrics().density) : 0);
             final android.widget.ListView list = getListView();
             if (list.getPaddingRight() != right) {
                 list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), right,

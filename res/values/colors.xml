@@ -170,6 +170,11 @@
 
     <color name="letter_tile_font_color">#ffffff</color>
 
+    <!-- Generated contact avatars use tonal variation of the primary Monet accent. -->
+    <color name="expressive_avatar_tone_light">@*android:color/system_accent1_400</color>
+    <color name="expressive_avatar_tone_medium">@*android:color/system_accent1_500</color>
+    <color name="expressive_avatar_tone_deep">@*android:color/system_accent1_600</color>
+
     <!-- Color for icons in the actionbar -->
     <color name="actionbar_icon_color">#ffffff</color>
 

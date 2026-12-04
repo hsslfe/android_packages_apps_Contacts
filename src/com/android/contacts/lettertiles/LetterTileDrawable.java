@@ -17,7 +17,6 @@
 package com.android.contacts.lettertiles;
 
 import android.content.res.Resources;
-import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -45,9 +44,15 @@ public class LetterTileDrawable extends Drawable {
     private final Paint mPaint;
 
     /** Letter tile */
-    private static TypedArray sColors;
-    private static int sDefaultColor;
-    private static int sTileFontColor;
+    // Keep all generated avatars in the same primary Monet hue family.
+    private static final int[] AVATAR_TONES = {
+            R.color.expressive_avatar_tone_light,
+            R.color.expressive_avatar_tone_medium,
+            R.color.expressive_avatar_tone_deep
+    };
+    private final Resources mResources;
+    private final int mDefaultColor;
+    private final int mTileFontColor;
     private static float sLetterToTileRatio;
     private static Bitmap DEFAULT_PERSON_AVATAR;
     private static Bitmap DEFAULT_BUSINESS_AVATAR;
@@ -76,10 +81,12 @@ public class LetterTileDrawable extends Drawable {
     private Character mLetter = null;
 
     public LetterTileDrawable(final Resources res) {
-        if (sColors == null) {
-            sColors = res.obtainTypedArray(R.array.letter_tile_colors);
-            sDefaultColor = res.getColor(R.color.letter_tile_default_color);
-            sTileFontColor = res.getColor(R.color.letter_tile_font_color);
+        mResources = res;
+        // Resolve the palette for each new drawable rather than holding a static
+        // TypedArray that can outlive a wallpaper/theme overlay change.
+        mDefaultColor = res.getColor(R.color.expressive_avatar_tone_medium);
+        mTileFontColor = res.getColor(R.color.letter_tile_font_color);
+        if (DEFAULT_PERSON_AVATAR == null) {
             sLetterToTileRatio = res.getFraction(R.dimen.letter_to_tile_ratio, 1, 1);
             DEFAULT_PERSON_AVATAR = BitmapFactory.decodeResource(res,
                     R.drawable.ic_person_avatar);
@@ -95,7 +102,7 @@ public class LetterTileDrawable extends Drawable {
         mPaint = new Paint();
         mPaint.setFilterBitmap(true);
         mPaint.setDither(true);
-        mColor = sDefaultColor;
+        mColor = mDefaultColor;
     }
 
     @Override
@@ -159,7 +166,7 @@ public class LetterTileDrawable extends Drawable {
             sPaint.setTextSize(mScale * sLetterToTileRatio * minDimension);
             sPaint.getTextBounds(sFirstChar, 0, 1, sRect);
             sPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            sPaint.setColor(sTileFontColor);
+            sPaint.setColor(mTileFontColor);
 
             // Draw the letter in the canvas, vertically shifted up or down by the user-defined
             // offset
@@ -183,13 +190,13 @@ public class LetterTileDrawable extends Drawable {
      */
     private int pickColor(final String identifier) {
         if (TextUtils.isEmpty(identifier) || mContactType == TYPE_VOICEMAIL) {
-            return sDefaultColor;
+            return mDefaultColor;
         }
         // String.hashCode() implementation is not supposed to change across java versions, so
         // this should guarantee the same email address always maps to the same color.
         // The email should already have been normalized by the ContactRequest.
-        final int color = Math.abs(identifier.hashCode()) % sColors.length();
-        return sColors.getColor(color, sDefaultColor);
+        final int tone = (int) (Math.abs((long) identifier.hashCode()) % AVATAR_TONES.length);
+        return mResources.getColor(AVATAR_TONES[tone]);
     }
 
     private static Bitmap getBitmapForContactType(int contactType) {

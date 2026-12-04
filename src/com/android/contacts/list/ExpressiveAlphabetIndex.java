@@ -71,10 +71,16 @@ final class ExpressiveAlphabetIndex extends View {
         // that visible edge, not a percentage of the screen or the intro header.
         firstContact.getLocationInWindow(rowLocation);
         getLocationInWindow(railLocation);
-        final float top = Math.max(4 * density,
-                rowLocation[1] - railLocation[1] + 3 * density);
-        final float right = getWidth() - 4 * density;
         final float end = getHeight() - 112 * density;
+        final float baseTop = 4 * density;
+        // Limit the expanded rail so the star rests where B would have been
+        // in the previous full-height layout. Keep the bottom edge unchanged.
+        final float fullStep = Math.max(0, (end - baseTop - 8 * density) / LETTERS.length());
+        final float expandedTop = baseTop
+                + 2 * fullStep / (1f - .5f / LETTERS.length());
+        final float top = Math.max(expandedTop,
+                rowLocation[1] - railLocation[1] + 3 * density);
+        final float right = getWidth() - density;
         if (end <= top) {
             rail.setEmpty();
             return;
