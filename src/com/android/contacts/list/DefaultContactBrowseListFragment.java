@@ -151,7 +151,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private android.widget.TextView mTabEmpty;
     private int mVisibleContactCount;
     private ExpressiveAlphabetIndex mAlphabetIndex;
-    private int mOriginalListPaddingRight;
 
     private boolean usesHomeTabs() {
         return getFilter() != null && getFilter().isContactsFilterType();
@@ -171,12 +170,11 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         if (mAlphabetIndex != null) {
             final boolean show = usesHomeTabs() && !searching && mVisibleContactCount > 0;
             mAlphabetIndex.setVisibility(show ? View.VISIBLE : View.GONE);
-            final int right = mOriginalListPaddingRight + (show
-                    ? Math.round(38 * getResources().getDisplayMetrics().density) : 0);
-            final android.widget.ListView list = getListView();
-            if (list.getPaddingRight() != right) {
-                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), right,
-                        list.getPaddingBottom());
+            // Keep the scrolling intro full width; only contact rows reserve rail space.
+            final int rightInset = show
+                    ? Math.round(38 * getResources().getDisplayMetrics().density) : 0;
+            if (getAdapter() instanceof DefaultContactListAdapter) {
+                ((DefaultContactListAdapter) getAdapter()).setAlphabetRailInset(rightInset);
             }
         }
     }
@@ -585,7 +583,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         initSwipeRefreshLayout();
         final View listContainer = getView().findViewById(R.id.contact_list);
-        mOriginalListPaddingRight = getListView().getPaddingRight();
         if (listContainer instanceof android.widget.FrameLayout) {
             mAlphabetIndex = new ExpressiveAlphabetIndex(inflater.getContext(), getListView());
             final android.widget.FrameLayout.LayoutParams railParams =

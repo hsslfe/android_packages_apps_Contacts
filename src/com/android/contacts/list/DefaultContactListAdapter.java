@@ -41,6 +41,14 @@ import java.util.List;
  */
 public class DefaultContactListAdapter extends ContactListAdapter {
 
+    private int mAlphabetRailInset;
+
+    void setAlphabetRailInset(int inset) {
+        if (mAlphabetRailInset == inset) return;
+        mAlphabetRailInset = inset;
+        notifyDataSetChanged();
+    }
+
     private boolean usesHomeTabs() {
         final ContactListFilter filter = getFilter();
         return filter != null && filter.isContactsFilterType();
@@ -261,7 +269,8 @@ public class DefaultContactListAdapter extends ContactListAdapter {
             // The pinned current-letter chip owns this gutter on the home list.
             view.setSectionHeader(null);
         }
-        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0);
+        view.setExpressiveCard(starred >= 0 && cursor.getInt(starred) != 0,
+                mAlphabetRailInset);
 
         if (isQuickContactEnabled()) {
             bindQuickContact(view, partition, cursor, ContactQuery.CONTACT_PHOTO_ID,

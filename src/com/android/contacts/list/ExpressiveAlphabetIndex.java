@@ -54,11 +54,11 @@ final class ExpressiveAlphabetIndex extends View {
     private void updateRail() {
         // Keep the touch geometry fixed during a drag, even when the list jumps.
         if (active >= 0) return;
-        View firstContact = null;
+        ContactListItemView firstContact = null;
         for (int i = 0; i < list.getChildCount(); i++) {
             final View child = list.getChildAt(i);
             if (child instanceof ContactListItemView && child.getBottom() > 0) {
-                firstContact = child;
+                firstContact = (ContactListItemView) child;
                 break;
             }
         }
@@ -84,7 +84,8 @@ final class ExpressiveAlphabetIndex extends View {
         // edge and the right edge of this full-width list container.
         // Both normal and selected contact card drawables have an 8dp right inset.
         final float cardRight = rowLocation[0] - railLocation[0]
-                + firstContact.getWidth() - Math.round(8 * density);
+                + firstContact.getWidth() - firstContact.getExpressiveCardRightInset()
+                - Math.round(8 * density);
         final float screenRight = getWidth();
         final float gutter = screenRight - cardRight;
         final float width = Math.min(21 * density, gutter - .5f * density);

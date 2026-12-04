@@ -949,10 +949,19 @@ public class ContactListItemView extends ViewGroup
     private ImageView mExpressiveFavoriteIcon;
     private int mExpressiveCardResource;
     private int mExpressiveCardGutter;
+    private int mExpressiveCardRightInset;
     private boolean mExpressiveCardRtl;
 
     /** Keep card styling independent of section headers and contact binding. */
     public void setExpressiveCard(boolean favorite) {
+        setExpressiveCard(favorite, 0);
+    }
+
+    int getExpressiveCardRightInset() {
+        return mExpressiveCardRightInset;
+    }
+
+    public void setExpressiveCard(boolean favorite, int rightInset) {
         if (favorite && mExpressiveFavoriteIcon == null) {
             mExpressiveFavoriteIcon = new ImageView(getContext());
             mExpressiveFavoriteIcon.setImageResource(R.drawable.quantum_ic_star_vd_theme_24);
@@ -971,20 +980,26 @@ public class ContactListItemView extends ViewGroup
         final int gutter = mIsSectionHeaderEnabled ? mHeaderWidth : 0;
         final boolean rtl = ViewUtil.isViewLayoutRtl(this);
         if (mExpressiveCardResource == resource && mExpressiveCardGutter == gutter
+                && mExpressiveCardRightInset == rightInset
                 && mExpressiveCardRtl == rtl && getBackground() != null) {
             return;
         }
         final int horizontal = Math.round(16 * getResources().getDisplayMetrics().density);
-        final int start = gutter == 0 ? horizontal : getPaddingStart();
+        // The rail occupies the physical right edge in either layout direction.
+        // Remove the previous rail inset before reusing the row's base padding.
+        final int left = gutter == 0 ? horizontal : getPaddingLeft();
         final int top = getPaddingTop();
-        final int end = gutter == 0 ? horizontal : getPaddingEnd();
+        final int right = gutter == 0 ? horizontal
+                : Math.max(0, getPaddingRight() - mExpressiveCardRightInset);
         final int bottom = getPaddingBottom();
         final Drawable card = getContext().getDrawable(resource);
-        setBackground(gutter == 0 ? card : new android.graphics.drawable.InsetDrawable(
-                card, rtl ? 0 : gutter, 0, rtl ? gutter : 0, 0));
-        setPaddingRelative(start, top, end, bottom);
+        setBackground(gutter == 0 && rightInset == 0 ? card
+                : new android.graphics.drawable.InsetDrawable(
+                        card, rtl ? 0 : gutter, 0, (rtl ? gutter : 0) + rightInset, 0));
+        setPadding(left, top, right + rightInset, bottom);
         mExpressiveCardResource = resource;
         mExpressiveCardGutter = gutter;
+        mExpressiveCardRightInset = rightInset;
         mExpressiveCardRtl = rtl;
     }
 
