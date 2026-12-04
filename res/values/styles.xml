@@ -52,6 +52,9 @@
         <item name="android:textColorSecondary">@color/secondary_text_color</item>
         <item name="android:icon">@android:color/transparent</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
+        <!-- ActivityTaskDescription reads colorBackground for predictive back.
+             Keep the shell's transition surface in sync with our visible window. -->
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorPrimaryDark">@color/primary_color_dark</item>
         <item name="android:colorPrimary">@color/primary_color</item>
@@ -100,6 +103,7 @@
     </style>
 
     <style name="LaunchScreenTheme" parent="Theme.AppCompat.DayNight.DarkActionBar">
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@drawable/quantum_launchscreen_contacts</item>
         <item name="colorPrimaryDark">@color/background_primary</item>
         <item name="android:statusBarColor">@color/background_primary</item>
@@ -133,6 +137,9 @@
         <item name="android:textColorSecondary">@color/secondary_text_color</item>
         <item name="android:icon">@android:color/transparent</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
+        <!-- ActivityTaskDescription reads colorBackground for predictive back.
+             Keep the shell's transition surface in sync with our visible window. -->
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorPrimaryDark">@color/primary_color_dark</item>
         <item name="colorPrimaryDark">@color/primary_color_dark</item>
