@@ -110,10 +110,6 @@ public abstract class ContactPhotoManager implements ComponentCallbacks2 {
     private static final String DEFAULT_IMAGE_URI_SCHEME = "defaultimage";
     private static final Uri DEFAULT_IMAGE_URI = Uri.parse(DEFAULT_IMAGE_URI_SCHEME + "://");
 
-    // Static field used to cache the default letter avatar drawable that is created
-    // using a null {@link DefaultImageRequest}
-    private static Drawable sDefaultLetterAvatar = null;
-
     private static ContactPhotoManager sInstance;
 
     /**
@@ -123,15 +119,7 @@ public abstract class ContactPhotoManager implements ComponentCallbacks2 {
      */
     public static Drawable getDefaultAvatarDrawableForContact(Resources resources, boolean hires,
             DefaultImageRequest defaultImageRequest) {
-        if (defaultImageRequest == null) {
-            if (sDefaultLetterAvatar == null) {
-                // Cache and return the letter tile drawable that is created by a null request,
-                // so that it doesn't have to be recreated every time it is requested again.
-                sDefaultLetterAvatar = LetterTileDefaultImageProvider.getDefaultImageForContact(
-                        resources, null);
-            }
-            return sDefaultLetterAvatar;
-        }
+        // A default drawable must resolve the current palette and own its bounds.
         return LetterTileDefaultImageProvider.getDefaultImageForContact(resources,
                 defaultImageRequest);
     }

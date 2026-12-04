@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="expressive_intro_line_one">Your people.</string>
+    <string name="expressive_intro_line_two">All in one place.</string>
+    <string name="expressive_intro_summary">Everyone you know, in one place.</string>
+    <string name="expressive_search_contacts">Search contacts</string>
+    <string name="expressive_contacts_tab">Contacts</string>
+    <string name="expressive_favourite_tab">Favourite</string>
+    <string name="expressive_no_favourites">No favourite contacts</string>
+    <string name="expressive_no_contacts">No contacts in this list</string>
+    <string name="expressive_alphabet_index">Alphabetical contact index</string>
+    <string name="expressive_detail_back">Back</string>
+    <string name="expressive_detail_call">Call</string>
+    <string name="expressive_detail_video">Video</string>
+    <string name="expressive_detail_message">Message</string>
+    <string name="expressive_detail_whatsapp" translatable="false">WhatsApp</string>
+    <string name="expressive_call_history">Call logs</string>
+    <string name="expressive_call_history_see_all">See all</string>
+    <string name="expressive_call_history_incoming">Incoming call</string>
+    <string name="expressive_call_history_outgoing">Outgoing call</string>
+    <string name="expressive_call_history_missed">Missed call</string>
+    <string name="expressive_call_history_rejected">Declined call</string>
+    <string name="expressive_call_history_blocked">Blocked call</string>
+    <string name="expressive_call_history_other">Call</string>
+    <string name="expressive_call_history_empty">No recent calls</string>
+    <string name="expressive_call_history_duration">%1$d min %2$02d sec</string>
+    <string name="expressive_call_history_seconds">%1$d sec</string>
+    <string name="expressive_open_navigation_menu">Open menu</string>
+</resources>

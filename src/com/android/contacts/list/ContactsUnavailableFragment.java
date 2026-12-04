@@ -60,27 +60,11 @@ public class ContactsUnavailableFragment extends Fragment implements OnClickList
         mView = inflater.inflate(R.layout.contacts_unavailable_fragment, null);
 
         mImageView = (ImageView) mView.findViewById(R.id.empty_image);
-        final LinearLayout.LayoutParams layoutParams =
-                (LinearLayout.LayoutParams) mImageView.getLayoutParams();
-        final int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        final int topMargin =
-                screenHeight / getResources()
-                        .getInteger(R.integer.contacts_no_account_empty_image_margin_divisor)
-                - getResources()
-                        .getDimensionPixelSize(R.dimen.contacts_no_account_empty_image_offset);
-        layoutParams.setMargins(0, topMargin, 0, 0);
-        layoutParams.gravity = Gravity.CENTER_HORIZONTAL;
-        mImageView.setLayoutParams(layoutParams);
-
         mMessageView = (TextView) mView.findViewById(R.id.message);
         mAddAccountButton = (Button) mView.findViewById(R.id.add_account_button);
         mAddAccountButton.setOnClickListener(this);
-        mAddAccountButton.getBackground().setColorFilter(ContextCompat.getColor(getContext(), R
-                .color.primary_color), PorterDuff.Mode.SRC_ATOP);
         mImportContactsButton = (Button) mView.findViewById(R.id.import_contacts_button);
         mImportContactsButton.setOnClickListener(this);
-        mImportContactsButton.getBackground().setColorFilter(ContextCompat.getColor(getContext(),
-                R.color.primary_color), PorterDuff.Mode.SRC_ATOP);
         mProgress = (ProgressBar) mView.findViewById(R.id.progress);
 
         if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -112,6 +96,8 @@ public class ContactsUnavailableFragment extends Fragment implements OnClickList
      * Update views in the fragment when provider status is empty.
      */
     private void updateViewsForEmptyStatus() {
+        mView.findViewById(R.id.expressive_empty_intro).setVisibility(View.VISIBLE);
+        mImageView.setVisibility(View.VISIBLE);
         mMessageView.setVisibility(View.VISIBLE);
         updateButtonVisibility(View.VISIBLE);
         mProgress.setVisibility(View.GONE);
@@ -121,6 +107,7 @@ public class ContactsUnavailableFragment extends Fragment implements OnClickList
      * Update views in the fragment when provider status is busy.
      */
     private void updateViewsForBusyStatus() {
+        mView.findViewById(R.id.expressive_empty_intro).setVisibility(View.GONE);
         mMessageView.setVisibility(View.GONE);
         mImageView.setVisibility(View.GONE);
         updateButtonVisibility(View.GONE);

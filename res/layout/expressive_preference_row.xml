@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="64dp" android:orientation="horizontal" android:gravity="center_vertical"
+    android:background="@drawable/expressive_contact_card" android:forceDarkAllowed="false"
+    android:paddingStart="24dp" android:paddingEnd="24dp"
+    android:paddingTop="14dp" android:paddingBottom="14dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@android:id/title" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="16sp"
+            android:textColor="@color/expressive_heading" android:fontFamily="sans-serif-medium"/>
+        <TextView android:id="@android:id/summary" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textSize="14sp" android:textColor="@color/expressive_secondary"/>
+    </LinearLayout>
+    <FrameLayout android:id="@android:id/widget_frame" android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+</LinearLayout>

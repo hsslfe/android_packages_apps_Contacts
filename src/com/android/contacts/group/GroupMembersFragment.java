@@ -279,6 +279,14 @@ public class GroupMembersFragment extends MultiSelectContactsListFragment<GroupM
                 isGroupEditable && !mIsEditMode && !isSelectionMode && !isGroupEmpty());
         setVisible(getContext(), menu, R.id.menu_remove_from_group,
                 isGroupEditable && isSelectionMode && !mIsEditMode);
+        if (isSelectionMode) {
+            for (int i = 0; i < menu.size(); i++) {
+                final Drawable icon = menu.getItem(i).getIcon();
+                if (icon != null) icon.mutate().setColorFilter(
+                        ContextCompat.getColor(getContext(), R.color.expressive_heading),
+                        PorterDuff.Mode.SRC_ATOP);
+            }
+        }
     }
 
     private boolean isGroupEmpty() {

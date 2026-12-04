@@ -29,7 +29,10 @@ import android.content.res.Resources;
 import android.database.Cursor;
 import android.icu.text.MessageFormat;
 import android.net.Uri;
+import android.os.AsyncTask;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
 import android.provider.BlockedNumberContract;
@@ -41,6 +44,7 @@ import android.telecom.TelecomManager;
 import android.telephony.TelephonyManager;
 import android.text.BidiFormatter;
 import android.text.TextDirectionHeuristics;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -69,11 +73,13 @@ import com.android.contactsbind.HelpUtils;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.FutureTask;
 
 /** This fragment shows the preferences for "display options" */
 public class DisplayOptionsPreferenceFragment extends PreferenceFragment
@@ -147,6 +153,11 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     private SaveServiceResultListener mSaveServiceListener;
 
     private List<AccountInfo> accounts = Collections.emptyList();
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private boolean mAccountsLoaded;
+    private boolean mSummaryStarted;
+    private int mSummaryGeneration;
+    private FutureTask<Void> mSummaryTask;
 
     private final LoaderManager.LoaderCallbacks<Cursor> mProfileLoaderListener =
             new LoaderManager.LoaderCallbacks<Cursor>() {
@@ -183,7 +194,8 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     public void onAttach(Activity activity) {
         super.onAttach(activity);
         try {
-            mListener = (ProfileListener) activity;
+            mListener = getParentFragment() instanceof ProfileListener
+                    ? (ProfileListener) getParentFragment() : (ProfileListener) activity;
         } catch (ClassCastException e) {
             throw new ClassCastException(activity.toString() + " must implement ProfileListener");
         }
@@ -212,6 +224,14 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         ListView lv = view.findViewById(android.R.id.list);
         if (lv != null) {
             lv.setDivider(null);
+            lv.setVerticalScrollBarEnabled(false);
+            lv.setHorizontalScrollBarEnabled(false);
+            lv.setFastScrollAlwaysVisible(false);
+            lv.setFastScrollEnabled(false);
+            lv.setBackgroundColor(getActivity().getColor(R.color.background_primary));
+            final int inset = Math.round(8 * getResources().getDisplayMetrics().density);
+            lv.setPaddingRelative(inset, inset, inset, inset);
+            lv.setClipToPadding(false);
         }
     }
 
@@ -260,7 +280,6 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
         if (defaultAccountPreference != null) {
             defaultAccountPreference.setOnPreferenceClickListener(this);
-            defaultAccountPreference.setSummary(getDefaultAccountSummary());
         }
     }
 
@@ -272,7 +291,23 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        mSummaryStarted = true;
+        refreshDefaultAccountSummary();
+    }
+
+    @Override
+    public void onStop() {
+        mSummaryStarted = false;
+        cancelDefaultAccountSummary();
+        super.onStop();
+    }
+
+    @Override
     public void onDestroyView() {
+        mSummaryStarted = false;
+        cancelDefaultAccountSummary();
         super.onDestroyView();
         LocalBroadcastManager.getInstance(getActivity()).unregisterReceiver(mSaveServiceListener);
         mRootView = null;
@@ -332,10 +367,9 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
 
     @Override
     public void onAccountsLoaded(List<AccountInfo> accounts) {
-        // Hide accounts preferences if no writable accounts exist
-        this.accounts = accounts;
-        final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
-        defaultAccountPreference.setSummary(getDefaultAccountSummary());
+        this.accounts = accounts == null ? Collections.emptyList() : new ArrayList<>(accounts);
+        mAccountsLoaded = true;
+        refreshDefaultAccountSummary();
     }
 
     @Override
@@ -370,7 +404,11 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         final String prefKey = p.getKey();
 
         if (KEY_ABOUT.equals(prefKey)) {
-            ((ContactsPreferenceActivity) getActivity()).showAboutFragment();
+            if (getParentFragment() instanceof SettingsPanelFragment) {
+                ((SettingsPanelFragment) getParentFragment()).showAboutFragment();
+            } else {
+                ((ContactsPreferenceActivity) getActivity()).showAboutFragment();
+            }
             return true;
         } else if (KEY_IMPORT.equals(prefKey)) {
             ImportDialogFragment.show(getFragmentManager());
@@ -422,10 +460,7 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
                     ContactListFilterController.getInstance(getContext()), resultCode, data);
             setCustomContactsFilterSummary();
         } else if (requestCode == REQUEST_CODE_SET_DEFAULT_ACCOUNT_CP2) {
-            final Preference defaultAccountPreference = findPreference(KEY_DEFAULT_ACCOUNT);
-            if (defaultAccountPreference != null) {
-                defaultAccountPreference.setSummary(getDefaultAccountSummary());
-            }
+            refreshDefaultAccountSummary();
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
@@ -449,16 +484,48 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
         }
     }
 
-    private CharSequence getDefaultAccountSummary() {
-        ContactsPreferences preferences = new ContactsPreferences(getContext());
-        AccountWithDataSet defaultAccountWithDataSet = preferences.getDefaultAccount();
-        AccountInfo defaultAccountInfo =
-                AccountInfo.getAccount(accounts, defaultAccountWithDataSet);
-        if (defaultAccountInfo != null) {
-            return defaultAccountInfo.getNameLabel();
-        } else {
-            return null;
+    private void cancelDefaultAccountSummary() {
+        ++mSummaryGeneration;
+        if (mSummaryTask != null) {
+            // Do not interrupt a provider transaction already in progress.
+            // Its result is ignored by the generation check below.
+            mSummaryTask.cancel(false);
+            mSummaryTask = null;
         }
+    }
+
+    private void refreshDefaultAccountSummary() {
+        final Activity activity = getActivity();
+        if (!mSummaryStarted || !mAccountsLoaded || activity == null
+                || mRootView == null || findPreference(KEY_DEFAULT_ACCOUNT) == null) return;
+
+        cancelDefaultAccountSummary();
+        final int generation = mSummaryGeneration;
+        final Context context = activity.getApplicationContext();
+        final List<AccountInfo> snapshot = new ArrayList<>(accounts);
+
+        // The ContactsContract call is synchronous Binder IPC. A dead provider
+        // must not crash the preference lifecycle or block its opening frame.
+        mSummaryTask = new FutureTask<>(() -> {
+            try {
+                final AccountWithDataSet account =
+                        new ContactsPreferences(context).getDefaultAccount();
+                final AccountInfo info = AccountInfo.getAccount(snapshot, account);
+                final CharSequence summary = info == null ? null : info.getNameLabel();
+                mMainHandler.post(() -> {
+                    if (generation != mSummaryGeneration || !mSummaryStarted
+                            || !isAdded() || mRootView == null) return;
+                    final Preference preference = findPreference(KEY_DEFAULT_ACCOUNT);
+                    if (preference != null) preference.setSummary(summary);
+                });
+            } catch (RuntimeException e) {
+                // Includes the framework's RuntimeException wrapping DeadObjectException.
+                // Keep the last valid summary; retry on the next normal lifecycle refresh.
+                Log.w("ContactsSettings", "Unable to read default account", e);
+            }
+            return null;
+        });
+        AsyncTask.THREAD_POOL_EXECUTOR.execute(mSummaryTask);
     }
 
     private class SaveServiceResultListener extends BroadcastReceiver {

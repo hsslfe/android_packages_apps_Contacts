@@ -44,6 +44,16 @@
     <!-- Need to set a non null background on Toolbar in order for MenuItem ripples to be drawn on
          this view, instead of another. This will *not* cause an additional draw since the
          background is transparent.-->
+    <ImageButton
+        android:id="@+id/expressive_detail_back"
+        android:layout_width="@dimen/expressive_detail_back_size"
+        android:layout_height="?android:attr/actionBarSize"
+        android:layout_gravity="start|top"
+        android:src="@drawable/quantum_ic_arrow_back_vd_theme_24"
+        android:tint="@color/expressive_heading"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/expressive_detail_back" />
+
     <Toolbar
         android:layout_width="wrap_content"
         android:layout_gravity="end|top"

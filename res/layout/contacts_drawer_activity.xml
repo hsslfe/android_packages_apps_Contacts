@@ -15,37 +15,57 @@
      limitations under the License.
 -->
 
-<androidx.drawerlayout.widget.DrawerLayout
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/drawer_layout"
+    android:id="@+id/contacts_navigation_inset_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    tools:openDrawer="start">
+    android:background="@color/background_primary">
 
-    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-        android:id="@+id/fragment_container"
-        android:orientation="vertical"
+    <androidx.drawerlayout.widget.DrawerLayout
+        android:id="@+id/drawer_layout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <include
-            layout="@layout/people_activity_toolbar"
-            android:id="@+id/toolbar_parent" />
+        android:layout_height="match_parent"
+        android:fitsSystemWindows="true"
+        tools:openDrawer="start">
 
         <FrameLayout
-            android:id="@+id/content_frame"
             android:layout_width="match_parent"
-            android:layout_height="fill_parent"
-            android:background="?android:attr/windowBackground" />
-    </LinearLayout>
+            android:layout_height="match_parent">
 
-    <fragment
-        android:id="@+id/drawer"
-        android:name="com.android.contacts.drawer.DrawerFragment"
-        android:layout_gravity="start"
-        android:layout_width="@dimen/drawer_width"
-        android:layout_height="match_parent" />
+        <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+            android:id="@+id/fragment_container"
+            android:orientation="vertical"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
-</androidx.drawerlayout.widget.DrawerLayout>
+            <include
+                layout="@layout/people_activity_toolbar"
+                android:id="@+id/toolbar_parent" />
+
+            <FrameLayout
+                android:id="@+id/content_frame"
+                android:layout_width="match_parent"
+                android:layout_height="fill_parent"
+                android:background="?android:attr/windowBackground" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/settings_panel_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/background_primary"
+            android:visibility="gone" />
+        </FrameLayout>
+
+        <fragment
+            android:id="@+id/drawer"
+            android:name="com.android.contacts.drawer.DrawerFragment"
+            android:layout_gravity="start"
+            android:layout_width="@dimen/drawer_width"
+            android:layout_height="match_parent" />
+
+    </androidx.drawerlayout.widget.DrawerLayout>
+
+</FrameLayout>

@@ -36,6 +36,11 @@ public class FavoritesAndContactsLoader extends CursorLoader {
     private boolean mLoadFavorites;
 
     private String[] mProjection;
+    private volatile int[] mAlphabetPositions = new int[27];
+
+    public int[] getAlphabetPositions() {
+        return mAlphabetPositions.clone();
+    }
 
 
     public FavoritesAndContactsLoader(Context context) {
@@ -60,13 +65,47 @@ public class FavoritesAndContactsLoader extends CursorLoader {
         }
         final Cursor contactsCursor = loadContacts();
         cursors.add(contactsCursor);
-        return new MergeCursor(cursors.toArray(new Cursor[cursors.size()])) {
+        final Cursor merged = new MergeCursor(cursors.toArray(new Cursor[cursors.size()])) {
             @Override
             public Bundle getExtras() {
                 // Need to get the extras from the contacts cursor.
                 return contactsCursor == null ? new Bundle() : contactsCursor.getExtras();
             }
         };
+        // Home lists are sorted with starred contacts first, not globally by letter.
+        // Compute actual cursor offsets instead of using provider section counts.
+        final int[] positions = new int[27];
+        final int[] fallback = new int[27];
+        java.util.Arrays.fill(positions, -1);
+        java.util.Arrays.fill(fallback, -1);
+        try {
+            if (merged.getColumnCount() > ContactListAdapter.ContactQuery.CONTACT_STARRED) {
+                while (merged.moveToNext()) {
+                    final int position = merged.getPosition();
+                    final boolean starred = merged.getInt(ContactListAdapter.ContactQuery.CONTACT_STARRED) != 0;
+                    if (starred && positions[0] < 0) positions[0] = position;
+                    final String name = merged.getString(ContactListAdapter.ContactQuery.CONTACT_DISPLAY_NAME);
+                    if (name == null || name.isEmpty()) continue;
+                    final String normalized = java.text.Normalizer.normalize(name.trim(),
+                            java.text.Normalizer.Form.NFD);
+                    if (normalized.isEmpty()) continue;
+                    final char letter = Character.toUpperCase(normalized.charAt(0));
+                    if (letter < 'A' || letter > 'Z') continue;
+                    final int slot = letter - 'A' + 1;
+                    if (!starred && positions[slot] < 0) positions[slot] = position;
+                    if (starred && fallback[slot] < 0) fallback[slot] = position;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A changing or unavailable cursor must not break contact loading.
+        } finally {
+            try { merged.moveToPosition(-1); } catch (RuntimeException ignored) { }
+        }
+        for (int i = 1; i < positions.length; i++) {
+            if (positions[i] < 0) positions[i] = fallback[i];
+        }
+        mAlphabetPositions = positions;
+        return merged;
     }
 
     private Cursor loadContacts() {

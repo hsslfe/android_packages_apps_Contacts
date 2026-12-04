@@ -189,7 +189,8 @@ public class MaterialColorMapUtils {
                 && ((PeopleActivity) activity).isGroupView();
         return isGroupView
                 ? ContextCompat.getColor(activity, R.color.group_primary_color_dark)
-                : ContextCompat.getColor(activity, R.color.primary_color_dark);
+                : ContextCompat.getColor(activity, activity instanceof PeopleActivity
+                        ? R.color.background_primary : R.color.primary_color_dark);
     }
 
     /**
@@ -200,6 +201,7 @@ public class MaterialColorMapUtils {
                 && ((PeopleActivity) activity).isGroupView();
         return isGroupView
                 ? ContextCompat.getColor(activity, R.color.group_primary_color)
-                : ContextCompat.getColor(activity, R.color.primary_color);
+                : ContextCompat.getColor(activity, activity instanceof PeopleActivity
+                        ? R.color.background_primary : R.color.primary_color);
     }
 }

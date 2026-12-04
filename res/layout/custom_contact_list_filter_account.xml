@@ -19,6 +19,7 @@
     android:layout_height="wrap_content"
     android:minHeight="?android:attr/listPreferredItemHeight"
     android:gravity="center_vertical"
+    android:background="@drawable/expressive_filter_card"
     android:paddingLeft="@dimen/contact_filter_list_item_padding_start"
     android:paddingRight="?android:attr/scrollbarSize"
     android:paddingStart="@dimen/contact_filter_list_item_padding_start"
@@ -41,6 +42,7 @@
             android:singleLine="true"
             android:ellipsize="marquee"
             android:textAppearance="?android:attr/textAppearanceListItem"
+            android:textColor="@color/expressive_heading"
             android:duplicateParentState="true" />
 
         <TextView
@@ -52,7 +54,7 @@
             android:layout_alignStart="@android:id/text1"
             android:maxLines="1"
             android:textAppearance="?android:attr/textAppearanceListItemSecondary"
-            android:textColor="?android:attr/textColorTertiary"
+            android:textColor="@color/expressive_secondary"
             android:duplicateParentState="true" />
 
     </RelativeLayout>

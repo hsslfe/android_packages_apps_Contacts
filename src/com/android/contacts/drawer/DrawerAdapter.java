@@ -385,6 +385,10 @@ public class DrawerAdapter extends BaseAdapter {
         final ImageView iconView = (ImageView) result.findViewById(R.id.icon);
         iconView.setImageResource(item.icon);
         result.setId(item.id);
+        // Action rows are never persistent navigation selections.
+        result.setActivated(false);
+        result.setPressed(false);
+        result.jumpDrawablesToCurrentState();
         updateSelectedStatus(textView, iconView, false);
         return result;
     }
@@ -398,7 +402,7 @@ public class DrawerAdapter extends BaseAdapter {
         textView.setTextAppearance(mActivity, activated
                 ? TYPEFACE_STYLE_ACTIVATE : TYPEFACE_STYLE_INACTIVE);
         if (activated) {
-            imageView.setColorFilter(mActivity.getResources().getColor(R.color.primary_color),
+            imageView.setColorFilter(mActivity.getResources().getColor(R.color.expressive_accent),
                     PorterDuff.Mode.SRC_ATOP);
         } else {
             imageView.clearColorFilter();

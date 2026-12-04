@@ -71,6 +71,12 @@ public class DrawerFragment extends Fragment implements AccountsListener {
     private WelcomeContentObserver mObserver;
     private ListView mDrawerListView;
     private DrawerAdapter mDrawerAdapter;
+    // Null until the existing asynchronous profile loader supplies a result.
+    private Long mLoadedProfileId;
+
+    public Long getLoadedProfileId() {
+        return mLoadedProfileId;
+    }
     private ContactsView mCurrentContactsView;
     private DrawerFragmentListener mListener;
     // Transparent scrim drawn at the top of the drawer fragment.
@@ -159,10 +165,14 @@ public class DrawerFragment extends Fragment implements AccountsListener {
                 public void onLoadFinished(Loader<Cursor> loader, Cursor data) {
                     // Sending MyInfo information to DrawerAdapter
                     // when MyInfo exists(User registered MyInfo) or not.
-                    mDrawerAdapter.setProfile(ProfileLoader.getProfileItem(getActivity(), data));
+                    final com.android.contacts.profile.ProfileItem profile =
+                            ProfileLoader.getProfileItem(getActivity(), data);
+                    mLoadedProfileId = profile.HasProfile() ? profile.getContactId() : -1L;
+                    mDrawerAdapter.setProfile(profile);
                 }
 
                 public void onLoaderReset(Loader<Cursor> loader) {
+                    mLoadedProfileId = null;
                 }
             };
 
@@ -285,7 +295,9 @@ public class DrawerFragment extends Fragment implements AccountsListener {
             } else if (viewId == R.id.nav_emergency) {
                 mListener.onEmergencyViewSelected();
             } else if (viewId == R.id.nav_settings) {
+                // The activity closes the drawer as part of launching Settings.
                 mListener.onOpenSettings();
+                return;
             } else if (viewId == R.id.nav_help) {
                 mListener.onLaunchHelpFeedback();
             } else {
@@ -294,6 +306,19 @@ public class DrawerFragment extends Fragment implements AccountsListener {
             mListener.onDrawerItemClicked();
         }
     };
+
+    /** Finish old touch feedback before the hidden drawer is shown again. */
+    public void clearTransientPressState() {
+        if (mDrawerListView == null) return;
+        mDrawerListView.cancelPendingInputEvents();
+        mDrawerListView.setPressed(false);
+        for (int i = 0; i < mDrawerListView.getChildCount(); i++) {
+            final View child = mDrawerListView.getChildAt(i);
+            child.setPressed(false);
+            child.jumpDrawablesToCurrentState();
+        }
+        mDrawerListView.jumpDrawablesToCurrentState();
+    }
 
     public void setNavigationItemChecked(ContactsView contactsView) {
         mCurrentContactsView = contactsView;

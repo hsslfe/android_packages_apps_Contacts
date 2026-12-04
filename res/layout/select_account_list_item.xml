@@ -20,7 +20,9 @@
     android:orientation="horizontal"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="8dp" >
+    android:padding="16dp"
+    android:background="@drawable/expressive_filter_card"
+    android:minHeight="72dp" >
 
     <ImageView android:id="@+id/icon"
                android:layout_width="48dp"
@@ -30,14 +32,14 @@
     <LinearLayout
               android:id="@+id/text"
               android:gravity="start|center_vertical"
-              android:layout_marginLeft="8dp"
+              android:layout_marginStart="12dp"
               android:layout_width="0dp"
               android:layout_weight="1"
               android:layout_height="match_parent"
               android:orientation="vertical" >
          <TextView android:id="@+id/label"
                    android:textAppearance="?android:attr/textAppearanceMedium"
-                   android:textColor="@color/dialtacts_primary_text_color"
+                   android:textColor="@color/expressive_heading"
                    android:includeFontPadding="false"
                    android:layout_width="match_parent"
                    android:layout_height="wrap_content" />

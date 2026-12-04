@@ -17,6 +17,10 @@
            xmlns:tools="http://schemas.android.com/tools">
 
     <style name="EditorActivityTheme" parent="@style/PeopleActivityTheme">
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="colorAccent">@color/expressive_accent</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
         <item name="actionBarStyle">@style/EditorActionBarStyle</item>
         <item name="colorButtonNormal">@color/background_primary</item>
         <item name="windowActionModeOverlay">true</item>
@@ -48,6 +52,9 @@
         <item name="android:textColorSecondary">@color/secondary_text_color</item>
         <item name="android:icon">@android:color/transparent</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
+        <!-- ActivityTaskDescription reads colorBackground for predictive back.
+             Keep the shell's transition surface in sync with our visible window. -->
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorPrimaryDark">@color/primary_color_dark</item>
         <item name="android:colorPrimary">@color/primary_color</item>
@@ -87,11 +94,24 @@
         <item name="favorites_padding_bottom">0dip</item>
         <!-- Popup menu -->
         <item name="android:popupMenuStyle">@style/PopupMenuStyle</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:navigationBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/expressive_light_bars</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
     <style name="LaunchScreenTheme" parent="Theme.AppCompat.DayNight.DarkActionBar">
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@drawable/quantum_launchscreen_contacts</item>
-        <item name="colorPrimaryDark">@color/primary_color_dark</item>
+        <item name="colorPrimaryDark">@color/background_primary</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:navigationBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/expressive_light_bars</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="colorPrimary">@color/primary_color</item>
     </style>
 
@@ -117,6 +137,9 @@
         <item name="android:textColorSecondary">@color/secondary_text_color</item>
         <item name="android:icon">@android:color/transparent</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
+        <!-- ActivityTaskDescription reads colorBackground for predictive back.
+             Keep the shell's transition surface in sync with our visible window. -->
+        <item name="android:colorBackground">@color/background_primary</item>
         <item name="android:windowBackground">@color/background_primary</item>
         <item name="android:colorPrimaryDark">@color/primary_color_dark</item>
         <item name="colorPrimaryDark">@color/primary_color_dark</item>
@@ -165,6 +188,12 @@
         <!-- Popup menu -->
         <item name="android:popupMenuStyle">@style/PopupMenuStyleAppCompat</item>
         <item name="popupMenuStyle">@style/PopupMenuStyleAppCompat</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:navigationBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/expressive_light_bars</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
 
     <style name="PopupMenuStyle" parent="@android:style/Widget.PopupMenu">
@@ -260,6 +289,7 @@
         parent="Widget.AppCompat.Light.ActionButton.Overflow">
         <item name="android:src">@drawable/quantum_ic_more_vert_vd_theme_24</item>
         <item name="android:tint">@color/action_bar_button_text_color</item>
+        <item name="android:background">@android:color/transparent</item>
     </style>
 
     <!-- Toolbar navigation button. -->
@@ -271,12 +301,41 @@
     </style>
 
     <style name="ContactsPreferencesTheme" parent="@style/PeopleThemeAppCompat">
+        <item name="actionBarStyle">@style/ExpressivePreferencesActionBar</item>
+        <item name="actionBarTheme">@style/ExpressiveContactsToolbarOverlay</item>
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="colorAccent">@color/expressive_accent</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
         <item name="android:listViewStyle">@style/ListViewStyle</item>
     </style>
 
     <style name="ContactListFilterTheme" parent="@style/PeopleTheme">
         <item name="android:listViewStyle">@style/ListViewStyle</item>
         <item name="android:actionButtonStyle">@style/FilterActionButtonStyle</item>
+        <item name="android:actionBarStyle">@style/ExpressiveFilterActionBar</item>
+        <item name="android:actionBarWidgetTheme">@style/ExpressiveFilterToolbar</item>
+        <item name="android:actionBarTheme">@style/ExpressiveFilterToolbar</item>
+        <item name="android:colorAccent">@color/expressive_accent</item>
+        <item name="android:colorPrimary">@color/background_primary</item>
+        <item name="android:colorPrimaryDark">@color/background_primary</item>
+        <item name="android:statusBarColor">@color/background_primary</item>
+        <item name="android:windowLightStatusBar">@bool/expressive_light_bars</item>
+    </style>
+    <style name="ExpressiveFilterActionBar" parent="@style/ContactsActionBarStyle">
+        <item name="android:background">@color/background_primary</item>
+        <item name="android:backgroundStacked">@color/background_primary</item>
+        <item name="android:titleTextStyle">@style/ExpressiveFilterTitle</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+    <style name="ExpressiveFilterTitle" parent="@style/ContactsActionBarTitleText">
+        <item name="android:textColor">@color/expressive_heading</item>
+    </style>
+    <style name="ExpressiveFilterToolbar" parent="@android:style/ThemeOverlay.Material">
+        <item name="android:actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="android:colorControlNormal">@color/expressive_heading</item>
+        <item name="android:textColorPrimary">@color/expressive_heading</item>
+        <item name="android:textColorSecondary">@color/expressive_secondary</item>
     </style>
 
     <style name="NonPhoneActivityTheme" parent="@android:Theme.Translucent.NoTitleBar">
@@ -295,7 +354,8 @@
 
     <style name="ExpandingEntryCardStyle">
         <item name="android:elevation">@dimen/expanding_entry_card_elevation</item>
-        <item name="android:background">@color/expanding_entry_card_background_color</item>
+        <item name="android:background">@color/expressive_surface</item>
+        <item name="cardBackgroundColor">@color/expressive_surface</item>
         <item name="android:layout_marginBottom">@dimen/expanding_entry_card_marginBottom</item>
         <item name="android:layout_marginEnd">@dimen/expanding_entry_card_marginStartEnd</item>
         <item name="android:layout_marginStart">@dimen/expanding_entry_card_marginStartEnd</item>
@@ -380,25 +440,35 @@
     <!-- Text style for empty states (no account view, empty label). -->
     <style name="EmptyStateTextStyle">
         <item name="android:textSize">18sp</item>
-        <item name="android:textColor">#000000</item>
-        <item name="android:alpha">0.54</item>
+        <item name="android:textColor">@color/expressive_secondary</item>
+        <item name="android:alpha">1</item>
         <item name="android:fontFamily">sans-serif</item>
     </style>
 
     <!-- Button style for main contacts no account empty view. -->
     <style name="NoAccountViewButtonStyle" parent="@style/Widget.AppCompat.Button.Borderless">
         <item name="android:textSize">14sp</item>
-        <item name="android:textColor">@color/primary_color</item>
+        <item name="android:textColor">@color/expressive_art_icon</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:background">@drawable/expressive_action</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
     </style>
 
     <!-- Add contacts button style for empty states. -->
     <style name="AddContactsButtonStyle" parent="@style/Widget.AppCompat.Button.Borderless">
         <item name="android:textSize">16sp</item>
-        <item name="android:textColor">@color/primary_color</item>
+        <item name="android:textColor">@color/expressive_art_icon</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:background">@drawable/expressive_action</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
     </style>
 
     <style name="SectionHeaderStyle" parent="@android:style/TextAppearance.Large">
@@ -521,7 +591,8 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
     <!-- Style for item in navigation drawer -->
     <style name="DrawerItemStyle">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">@dimen/drawer_item_fixed_height</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:layout_gravity">center_vertical</item>
         <item name="android:background">@drawable/drawer_item_background</item>
         <item name="android:orientation">horizontal</item>
@@ -543,40 +614,40 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
 
     <!-- Style for primary item text in navigation drawer -->
     <style name="DrawerItemTextStyle" parent="DrawerTextStyle">
-        <item name="android:textColor">@color/primary_text_color</item>
+        <item name="android:textColor">@color/expressive_heading</item>
         <item name="android:layout_width">0dip</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:textAlignment">viewStart</item>
-        <item name="android:layout_marginStart">@dimen/drawer_item_text_margin</item>
-        <item name="android:layout_marginEnd">@dimen/drawer_item_text_margin</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
     </style>
 
     <style name="DrawerTextStyle">
         <item name="android:fontFamily" tools:ignore="NewApi">sans-serif-medium</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:layout_gravity">center_vertical</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">15sp</item>
         <item name="android:singleLine">true</item>
         <item name="android:ellipsize">end</item>
     </style>
 
     <style name="DrawerItemTextActiveStyle">
-        <item name="android:textColor">@color/primary_color</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/expressive_accent</item>
+        <item name="android:textStyle">normal</item>
     </style>
 
     <style name="DrawerItemTextInactiveStyle">
-        <item name="android:textColor">@color/quantum_black_text</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/expressive_heading</item>
+        <item name="android:textStyle">normal</item>
     </style>
 
     <style name="DrawerHeaderTextStyle" parent="DrawerTextStyle">
         <item name="android:layout_gravity">center_vertical|start</item>
         <item name="android:paddingTop">12dp</item>
         <item name="android:paddingBottom">12dp</item>
-        <item name="android:textColor">@color/quantum_black_secondary_text</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/expressive_secondary</item>
+        <item name="android:textSize">13sp</item>
     </style>
 
     <style name="DrawerBadgeStyle" parent="DrawerHeaderTextStyle">
@@ -593,7 +664,23 @@ background and text color. See also android:style/Widget.Holo.TextView.ListSepar
     </style>
 
     <style name="DrawerSecondLineSummaryTextStyle" parent="DrawerItemTextStyle">
-        <item name="android:textColor">@color/quantum_black_secondary_text</item>
+        <item name="android:textColor">@color/expressive_secondary</item>
         <item name="android:layout_width">match_parent</item>
+    </style>
+    <style name="ExpressivePreferencesActionBar" parent="@style/ContactsActionBarStyleAppCompat">
+        <item name="background">@color/background_primary</item>
+        <item name="android:background">@color/background_primary</item>
+        <item name="titleTextStyle">@style/ExpressivePreferencesTitle</item>
+        <item name="android:titleTextStyle">@style/ExpressivePreferencesTitle</item>
+        <item name="elevation">0dp</item>
+    </style>
+    <style name="ExpressivePreferencesTitle" parent="@style/ContactsActionBarTitleTextAppCompat">
+        <item name="android:textColor">@color/expressive_heading</item>
+    </style>
+    <style name="ExpressiveContactsToolbarOverlay" parent="ThemeOverlay.AppCompat.Light">
+        <item name="actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="android:actionOverflowButtonStyle">@style/ContactsActionBarOverflowQP</item>
+        <item name="colorControlNormal">@color/expressive_heading</item>
+        <item name="android:textColorPrimary">@color/expressive_heading</item>
     </style>
 </resources>

@@ -78,7 +78,22 @@ public class ActionBarAdapter implements OnCloseListener {
 
     private boolean mSelectionMode;
     private boolean mSearchMode;
+    private boolean mExpressiveSearchCollapsed;
+
+    public void setExpressiveSearchCollapsed(boolean collapsed) {
+        mExpressiveSearchCollapsed = collapsed;
+        if (!mSearchMode && !mSelectionMode) {
+            final boolean homePopup = mActivity instanceof PeopleActivity
+                    && !((PeopleActivity) mActivity).isInSecondLevel();
+            mToolbar.setNavigationIcon(homePopup ? R.drawable.expressive_navigation_menu
+                    : R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setNavigationContentDescription(homePopup
+                    ? R.string.expressive_open_navigation_menu : R.string.navigation_drawer_open);
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
+    }
     private String mQueryString;
+    private boolean mRequestingSearchFocus;
 
     private EditText mSearchView;
     private View mClearSearchView;
@@ -147,9 +162,8 @@ public class ActionBarAdapter implements OnCloseListener {
         mSearchContainer = inflater.inflate(R.layout.search_bar_expanded, mToolbar,
                 /* attachToRoot = */ false);
         mSearchContainer.setVisibility(View.VISIBLE);
-        mToolbar.addView(mSearchContainer);
         mSearchContainer.setBackgroundColor(mActivity.getResources().getColor(
-                R.color.searchbox_background_color));
+                R.color.background_primary));
         mSearchView = (EditText) mSearchContainer.findViewById(R.id.search_view);
         mSearchView.setHint(mActivity.getString(mSearchHintResId));
         mSearchView.addTextChangedListener(new SearchTextWatcher());
@@ -178,9 +192,7 @@ public class ActionBarAdapter implements OnCloseListener {
         // Setup selection bar
         mSelectionContainer = inflater.inflate(R.layout.selection_bar, mToolbar,
                 /* attachToRoot = */ false);
-        // Insert the selection container into mToolBarFrame behind the Toolbar, so that
-        // the Toolbar's MenuItems can appear on top of the selection container.
-        mToolBarFrame.addView(mSelectionContainer, 0);
+        // The active container is attached by update(), never both at initialization.
         mSelectionContainer.findViewById(R.id.selection_close).setOnClickListener(
                 new OnClickListener() {
                     @Override
@@ -202,13 +214,11 @@ public class ActionBarAdapter implements OnCloseListener {
             mSelectionMode = savedState.getBoolean(EXTRA_KEY_SELECTED_MODE);
             mQueryString = savedState.getString(EXTRA_KEY_QUERY);
         }
-        // Show tabs or the expanded {@link SearchView}, depending on whether or not we are in
-        // search mode.
+        // Restore the query before attaching the toolbar, without a redundant text event.
+        setQueryText(mQueryString);
         update(true /* skipAnimation */);
-        // Expanding the {@link SearchView} clears the query, so set the query from the
-        // {@link ContactsRequest} after it has been expanded, if applicable.
-        if (mSearchMode && !TextUtils.isEmpty(mQueryString)) {
-            setQueryString(mQueryString);
+        if (mSearchMode && !TextUtils.isEmpty(mQueryString) && mListener != null) {
+            mListener.onAction(Action.CHANGE_SEARCH_QUERY);
         }
     }
 
@@ -220,19 +230,17 @@ public class ActionBarAdapter implements OnCloseListener {
 
         @Override
         public void onTextChanged(CharSequence queryString, int start, int before, int count) {
-            if (queryString.equals(mQueryString)) {
+            // Ignore late IME edits after search has closed and programmatic text echoes.
+            if (!mSearchMode || TextUtils.equals(queryString, mQueryString)
+                    || (TextUtils.isEmpty(queryString) && TextUtils.isEmpty(mQueryString))) {
                 return;
             }
             mQueryString = queryString.toString();
-            if (!mSearchMode) {
-                if (!TextUtils.isEmpty(queryString)) {
-                    setSearchMode(true);
-                }
-            } else if (mListener != null) {
-                mListener.onAction(Action.CHANGE_SEARCH_QUERY);
-            }
             mClearSearchView.setVisibility(
                     TextUtils.isEmpty(queryString) ? View.GONE : View.VISIBLE);
+            if (mListener != null) {
+                mListener.onAction(Action.CHANGE_SEARCH_QUERY);
+            }
         }
 
         @Override
@@ -260,24 +268,10 @@ public class ActionBarAdapter implements OnCloseListener {
     }
 
     public void setSearchMode(boolean flag) {
-        if (mSearchMode != flag) {
-            mSearchMode = flag;
-            update(false /* skipAnimation */);
-            if (mSearchView == null) {
-                return;
-            }
-            if (mSearchMode) {
-                mSearchView.setEnabled(true);
-                setFocusOnSearchView();
-            } else {
-                // Disable search view, so that it doesn't keep the IME visible.
-                mSearchView.setEnabled(false);
-            }
-            setQueryString(null);
-        } else if (flag) {
-            // Everything is already set up. Still make sure the keyboard is up
-            if (mSearchView != null) setFocusOnSearchView();
-        }
+        if (mSearchMode == flag) return;
+        mSearchMode = flag;
+        setQueryText(null);
+        update(false /* skipAnimation */);
     }
 
     public void setSelectionMode(boolean flag) {
@@ -292,13 +286,23 @@ public class ActionBarAdapter implements OnCloseListener {
     }
 
     public void setQueryString(String query) {
+        final boolean changed = !TextUtils.equals(mQueryString, query)
+                && !(TextUtils.isEmpty(mQueryString) && TextUtils.isEmpty(query));
+        setQueryText(query);
+        if (changed && mSearchMode && mListener != null) {
+            mListener.onAction(Action.CHANGE_SEARCH_QUERY);
+        }
+    }
+
+    private void setQueryText(String query) {
         mQueryString = query;
         if (mSearchView != null) {
-            mSearchView.setText(query);
-            // When programmatically entering text into the search view, the most reasonable
-            // place for the cursor is after all the text.
-            mSearchView.setSelection(mSearchView.getText() == null ?
-                    0 : mSearchView.getText().length());
+            final String text = query == null ? "" : query;
+            if (!TextUtils.equals(mSearchView.getText(), text)) {
+                mSearchView.setText(text);
+            }
+            mSearchView.setSelection(mSearchView.getText().length());
+            mClearSearchView.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -333,9 +337,24 @@ public class ActionBarAdapter implements OnCloseListener {
         }
         if (!isSearchOrSelectionMode) {
             newFlags |= ActionBar.DISPLAY_SHOW_TITLE;
-            mToolbar.setContentInsetsRelative(mMaxToolbarContentInsetStart,
-                    mToolbar.getContentInsetEnd());
-            mToolbar.setNavigationIcon(R.drawable.quantum_ic_menu_vd_theme_24);
+            mToolbar.setContentInsetsRelative(0, mToolbar.getContentInsetEnd());
+            setExpressiveSearchCollapsed(mExpressiveSearchCollapsed);
+            // Keep the navigation button's touch target, remove extra title inset.
+            mToolbar.setContentInsetStartWithNavigation(0);
+            mToolbar.setTitleMarginStart(0);
+            final int touchSize = Math.round(48 * mActivity.getResources().getDisplayMetrics().density);
+            for (int i = 0; i < mToolbar.getChildCount(); i++) {
+                final View child = mToolbar.getChildAt(i);
+                if (child instanceof ImageButton && android.text.TextUtils.equals(
+                        child.getContentDescription(), mToolbar.getNavigationContentDescription())) {
+                    final ViewGroup.LayoutParams lp = child.getLayoutParams();
+                    if (lp.width != touchSize) {
+                        lp.width = touchSize;
+                        child.setLayoutParams(lp);
+                    }
+                    break;
+                }
+            }
         } else {
             mToolbar.setNavigationIcon(null);
         }
@@ -358,80 +377,73 @@ public class ActionBarAdapter implements OnCloseListener {
             // Pass the mask here to preserve other flags that we're not interested here.
             mActionBar.setDisplayOptions(newFlags, MASK);
         }
+        if (mToolbar.getNavigationIcon() != null) {
+            mToolbar.getNavigationIcon().mutate().setTint(getToolbarForeground());
+        }
     }
 
     private void update(boolean skipAnimation) {
         updateOverflowButtonColor();
 
-        final boolean isSelectionModeChanging
-                = (mSelectionContainer.getParent() == null) == mSelectionMode;
-        final boolean isSwitchingFromSearchToSelection =
-                mSearchMode && isSelectionModeChanging || mSearchMode && mSelectionMode;
-        final boolean isSearchModeChanging
-                = (mSearchContainer.getParent() == null) == mSearchMode;
-        final boolean isTabHeightChanging = isSearchModeChanging || isSelectionModeChanging;
+        final boolean showSelection = mSelectionMode;
+        final boolean showSearch = mSearchMode && !showSelection;
+        final boolean hadSearch = mSearchContainer.getParent() == mToolbar;
+        final boolean hadSelection = mSelectionContainer.getParent() == mToolBarFrame;
+        final boolean searchChanged = hadSearch != showSearch;
+        final boolean selectionChanged = hadSelection != showSelection;
 
-        // Update toolbar and status bar color.
-        mToolBarFrame.setBackgroundColor(MaterialColorMapUtils.getToolBarColor(mActivity));
-        updateStatusBarColor(isSelectionModeChanging && !isSearchModeChanging);
+        // Cancel entry fades before reconciling the mode. No delayed completion can
+        // remove a newly reopened toolbar or notify a fragment a second time.
+        mSearchContainer.animate().withEndAction(null).cancel();
+        mSelectionContainer.animate().withEndAction(null).cancel();
 
-        // When skipAnimation=true, it is possible that we will switch from search mode
-        // to selection mode directly. So we need to remove the undesired container in addition
-        // to adding the desired container.
-        if (skipAnimation || isSwitchingFromSearchToSelection) {
-            if (isTabHeightChanging || isSwitchingFromSearchToSelection) {
+        if (!showSearch) {
+            if (hadSearch) {
+                final InputMethodManager imm = (InputMethodManager)
+                        mActivity.getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null && mSearchView.getWindowToken() != null) {
+                    imm.hideSoftInputFromWindow(mSearchView.getWindowToken(), 0);
+                }
+                mSearchView.clearFocus();
                 mToolbar.removeView(mSearchContainer);
-                mToolBarFrame.removeView(mSelectionContainer);
-                if (mSelectionMode) {
-                    addSelectionContainer();
-                } else if (mSearchMode) {
-                    addSearchContainer();
-                }
-                updateDisplayOptions(isSearchModeChanging);
             }
-            return;
+            mSearchView.setEnabled(false);
+        }
+        if (!showSelection && hadSelection) {
+            mToolBarFrame.removeView(mSelectionContainer);
         }
 
-        // Handle a switch to/from selection mode, due to UI interaction.
-        if (isSelectionModeChanging) {
-            if (mSelectionMode) {
-                addSelectionContainer();
-                mSelectionContainer.setAlpha(0);
-                mSelectionContainer.animate().alpha(1).setDuration(mActionBarAnimationDuration);
-                updateDisplayOptions(isSearchModeChanging);
-            } else {
-                if (mListener != null) {
-                    mListener.onAction(Action.BEGIN_STOPPING_SEARCH_AND_SELECTION_MODE);
-                }
-                mSelectionContainer.setAlpha(1);
-                mSelectionContainer.animate().alpha(0).setDuration(mActionBarAnimationDuration)
-                        .withEndAction(new Runnable() {
-                    @Override
-                    public void run() {
-                        updateDisplayOptions(isSearchModeChanging);
-                        mToolBarFrame.removeView(mSelectionContainer);
-                    }
-                });
-            }
+        if (showSelection && !hadSelection) {
+            addSelectionContainer();
+        } else if (showSearch && !hadSearch) {
+            addSearchContainer();
+        }
+        mSearchView.setEnabled(showSearch);
+        mSearchContainer.setAlpha(1f);
+        mSelectionContainer.setAlpha(1f);
+
+        mToolBarFrame.setBackgroundColor(showSelection
+                ? mActivity.getColor(R.color.contextual_selection_bar_color)
+                : MaterialColorMapUtils.getToolBarColor(mActivity));
+        mToolbar.setTitleTextColor(getToolbarForeground());
+        updateStatusBarColor(selectionChanged && !searchChanged);
+
+        // Commit the toolbar first. The fragment can now restore its intro/search
+        // pill in this same frame, without the old expanded search bar over it.
+        updateDisplayOptionsInner();
+        if (skipAnimation || searchChanged || selectionChanged) {
+            dispatchModeChanged();
         }
 
-        // Handle a switch to/from search mode, due to UI interaction.
-        if (isSearchModeChanging) {
-            if (mSearchMode) {
-                addSearchContainer();
-                mSearchContainer.setAlpha(0);
-                mSearchContainer.animate().alpha(1).setDuration(mActionBarAnimationDuration);
-                updateDisplayOptions(isSearchModeChanging);
-            } else {
-                mSearchContainer.setAlpha(1);
-                mSearchContainer.animate().alpha(0).setDuration(mActionBarAnimationDuration)
-                        .withEndAction(new Runnable() {
-                    @Override
-                    public void run() {
-                        updateDisplayOptions(isSearchModeChanging);
-                        mToolbar.removeView(mSearchContainer);
-                    }
-                });
+        if (showSearch && mSearchMode && !mSelectionMode && (searchChanged || skipAnimation)) {
+            setFocusOnSearchView();
+        }
+        if (!skipAnimation) {
+            final View entering = showSelection && selectionChanged ? mSelectionContainer
+                    : showSearch && searchChanged ? mSearchContainer : null;
+            if (entering != null && entering.getParent() != null) {
+                entering.setAlpha(0f);
+                entering.animate().alpha(1f).setDuration(mActionBarAnimationDuration).start();
             }
         }
     }
@@ -460,15 +472,12 @@ public class ActionBarAdapter implements OnCloseListener {
                             final ImageView overflow = (ImageView) view;
 
                             // Update the overflow image color.
-                            final int iconColor;
-                            if (mSelectionMode) {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_color_grey_solid);
-                            } else {
-                                iconColor = mActivity.getResources().getColor(
-                                        R.color.actionbar_text_color);
-                            }
+                            final int iconColor = getToolbarForeground();
                             overflow.setImageTintList(ColorStateList.valueOf(iconColor));
+                            // Do not replay the overflow button ripple behind the popup.
+                            if (overflow.getBackground() instanceof android.graphics.drawable.RippleDrawable) {
+                                overflow.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                            }
                         }
 
                         // We're done, remove the listener.
@@ -494,7 +503,23 @@ public class ActionBarAdapter implements OnCloseListener {
         textView.setText(title);
     }
 
+    private int getToolbarForeground() {
+        if (mSelectionMode) return mActivity.getColor(R.color.expressive_heading);
+        return mActivity.getColor(mActivity instanceof PeopleActivity
+                && !((PeopleActivity) mActivity).isGroupView()
+                ? R.color.expressive_heading : R.color.actionbar_text_color);
+    }
+
     private void updateStatusBarColor(boolean shouldAnimate) {
+        if (mActivity instanceof PeopleActivity) {
+            // PeopleActivity owns the inset surface. Never animate its Window color.
+            if (mStatusBarAnimator != null) {
+                mStatusBarAnimator.cancel();
+                mStatusBarAnimator = null;
+            }
+            ((PeopleActivity) mActivity).updateStatusBarBackground();
+            return;
+        }
         if (!CompatUtils.isLollipopCompatible()) {
             return; // we can't change the status bar color prior to Lollipop
         }
@@ -548,31 +573,15 @@ public class ActionBarAdapter implements OnCloseListener {
         mSelectionContainer.setAlpha(1);
     }
 
-    private void updateDisplayOptions(boolean isSearchModeChanging) {
-        if (mSearchMode && !mSelectionMode) {
-            setFocusOnSearchView();
-            // Since we have the {@link SearchView} in a custom action bar, we must manually handle
-            // expanding the {@link SearchView} when a search is initiated. Note that a side effect
-            // of this method is that the {@link SearchView} query text is set to empty string.
-            if (isSearchModeChanging) {
-                final CharSequence queryText = mSearchView.getText();
-                if (!TextUtils.isEmpty(queryText)) {
-                    mSearchView.setText(queryText);
-                }
-            }
+    private void dispatchModeChanged() {
+        if (mListener == null) return;
+        if (mSelectionMode) {
+            mListener.onAction(Action.START_SELECTION_MODE);
+        } else if (mSearchMode) {
+            mListener.onAction(Action.START_SEARCH_MODE);
+        } else {
+            mListener.onAction(Action.STOP_SEARCH_AND_SELECTION_MODE);
         }
-        if (mListener != null) {
-            if (mSearchMode) {
-                mListener.onAction(Action.START_SEARCH_MODE);
-            }
-            if (mSelectionMode) {
-                mListener.onAction(Action.START_SELECTION_MODE);
-            }
-            if (!mSearchMode && !mSelectionMode) {
-                mListener.onAction(Action.STOP_SEARCH_AND_SELECTION_MODE);
-            }
-        }
-        updateDisplayOptionsInner();
     }
 
     @Override
@@ -588,8 +597,15 @@ public class ActionBarAdapter implements OnCloseListener {
     }
 
     public void setFocusOnSearchView() {
-        mSearchView.requestFocus();
-        showInputMethod(mSearchView); // Workaround for the "IME not popping up" issue.
+        if (!mSearchMode || mSelectionMode || mRequestingSearchFocus
+                || mSearchContainer.getParent() != mToolbar || !mSearchView.isEnabled()) return;
+        mRequestingSearchFocus = true;
+        try {
+            mSearchView.requestFocus();
+            showInputMethod(mSearchView);
+        } finally {
+            mRequestingSearchFocus = false;
+        }
     }
 
     private void showInputMethod(View view) {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/background_primary"
+    android:forceDarkAllowed="false">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/settings_panel_toolbar"
+        style="@style/ContactsToolbarStyle"
+        android:theme="@style/ExpressiveContactsToolbarOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/background_primary" />
+
+    <FrameLayout
+        android:id="@+id/settings_panel_content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

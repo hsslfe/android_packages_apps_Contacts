@@ -1,7 +1,13 @@
 package com.android.contacts.widget;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.widget.ImageView;
@@ -25,6 +31,26 @@ public class QuickContactImageView extends ImageView {
     private BitmapDrawable mBitmapDrawable;
     private int mTintColor;
     private boolean mIsBusiness;
+    private final Paint mHeroPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF mHeroBounds = new RectF();
+    private final android.graphics.Path mPhotoClip = new android.graphics.Path();
+    private Drawable mIllustration;
+    private PorterDuffColorFilter mBusinessIconTint;
+    private final int mHeroContainer;
+    private int mAvatarBottomLimit = Integer.MAX_VALUE;
+    private boolean mCompactEditorAvatar;
+
+    public void setCompactEditorAvatar(boolean compact) {
+        mCompactEditorAvatar = compact;
+        invalidate();
+    }
+
+    public void setAvatarBottomLimit(int bottomLimit) {
+        if (mAvatarBottomLimit != bottomLimit) {
+            mAvatarBottomLimit = bottomLimit;
+            invalidate();
+        }
+    }
 
     public QuickContactImageView(Context context) {
         this(context, null);
@@ -36,17 +62,64 @@ public class QuickContactImageView extends ImageView {
 
     public QuickContactImageView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        mIllustration = context.getDrawable(R.drawable.expressive_contact_illustration);
+        mHeroContainer = context.getColor(R.color.expressive_art_container);
+        mBusinessIconTint = new PorterDuffColorFilter(context.getColor(R.color.expressive_art_icon), PorterDuff.Mode.SRC_IN);
     }
 
     public void setTint(int color) {
-        if (mBitmapDrawable == null || mBitmapDrawable.getBitmap() == null
-                || mBitmapDrawable.getBitmap().hasAlpha()) {
-            setBackgroundColor(color);
-        } else {
-            setBackground(null);
+        final int surface = getContext().getColor(R.color.background_primary);
+        if (!(getBackground() instanceof ColorDrawable)
+                || ((ColorDrawable) getBackground()).getColor() != surface) {
+            setBackgroundColor(surface);
         }
         mTintColor = color;
         postInvalidate();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (mOriginalDrawable == null || mIllustration == null) return;
+        final float density = getResources().getDisplayMetrics().density;
+        final float top = (mCompactEditorAvatar ? 16 : 56) * density;
+        final boolean portrait = mCompactEditorAvatar || !getResources().getBoolean(R.bool.quickcontact_two_panel);
+        final float bottom = portrait ? Math.min(getHeight(), mAvatarBottomLimit)
+                : Math.min(getHeight() - 70 * density, mAvatarBottomLimit);
+        final float size = Math.min((portrait ? 100 : 112) * density,
+                Math.min(getWidth() * .50f, bottom - top));
+        if (size <= 8 * density) return;
+        final float cx = getWidth() / 2f;
+        final float cy = mCompactEditorAvatar ? (top + bottom) / 2f
+                : portrait ? bottom - size / 2f : (top + bottom) / 2f;
+        final int alpha = Math.min(255, Math.round(size / (80 * density) * 255));
+        final int left = Math.round(cx - size / 2);
+        final int upper = Math.round(cy - size / 2);
+        if (!isBasedOffLetterTile() && mBitmapDrawable != null
+                && mBitmapDrawable.getBitmap() != null) {
+            final int save = canvas.save();
+            final android.graphics.Path circle = mPhotoClip;
+            circle.reset();
+            circle.addCircle(cx, cy, size / 2f, android.graphics.Path.Direction.CW);
+            canvas.clipPath(circle);
+            mHeroPaint.setColorFilter(null);
+            mHeroPaint.setAlpha(alpha);
+            mHeroBounds.set(left, upper, left + size, upper + size);
+            canvas.drawBitmap(mBitmapDrawable.getBitmap(), null, mHeroBounds, mHeroPaint);
+            canvas.restoreToCount(save);
+        } else if (!mIsBusiness) {
+            mIllustration.setBounds(left, upper, left + Math.round(size), upper + Math.round(size));
+            mIllustration.setAlpha(alpha);
+            mIllustration.draw(canvas);
+        } else if (mBitmapDrawable != null && mBitmapDrawable.getBitmap() != null) {
+            mHeroPaint.setColor(mHeroContainer);
+            mHeroPaint.setAlpha(alpha);
+            canvas.drawCircle(cx, cy, size * .46f, mHeroPaint);
+            mHeroPaint.setColorFilter(mBusinessIconTint);
+            mHeroBounds.set(cx - size * .34f, cy - size * .34f,
+                    cx + size * .34f, cy + size * .34f);
+            canvas.drawBitmap(mBitmapDrawable.getBitmap(), null, mHeroBounds, mHeroPaint);
+            mHeroPaint.setColorFilter(null);
+        }
     }
 
     public boolean isBasedOffLetterTile() {

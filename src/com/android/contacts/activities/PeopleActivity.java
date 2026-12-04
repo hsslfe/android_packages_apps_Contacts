@@ -30,6 +30,9 @@ import android.content.IntentFilter;
 import android.content.SyncStatusObserver;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -48,7 +51,11 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.KeyCharacterMap;
+import androidx.appcompat.view.ContextThemeWrapper;
+import androidx.appcompat.view.menu.MenuBuilder;
+import androidx.appcompat.view.menu.MenuPopupHelper;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -87,6 +94,9 @@ import com.android.contacts.model.AccountTypeManager;
 import com.android.contacts.model.account.AccountInfo;
 import com.android.contacts.model.account.AccountWithDataSet;
 import com.android.contacts.preference.ContactsPreferenceActivity;
+import com.android.contacts.preference.SettingsPanelFragment;
+import com.android.contacts.interactions.ImportDialogFragment;
+import com.android.contacts.util.AccountSelectionUtil;
 import com.android.contacts.util.AccountFilterUtil;
 import com.android.contacts.util.Constants;
 import com.android.contacts.util.ImplicitIntentsUtil;
@@ -140,8 +150,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private static final String KEY_CONTACTS_VIEW = "contactsView";
     private static final String KEY_NEW_GROUP_ACCOUNT = "newGroupAccount";
 
-    private static final long DRAWER_CLOSE_DELAY = 300L;
-
     private ContactsIntentResolver mIntentResolver;
     private ContactsRequest mRequest;
     private AccountTypeManager mAccountTypeManager;
@@ -185,8 +193,16 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     /** Navigation drawer related */
     private DrawerLayout mDrawerLayout;
     private DrawerFragment mDrawerFragment;
+    private static final String TAG_SETTINGS_PANEL = "contacts-settings-panel";
+    private static final String KEY_SETTINGS_DRAWER_LOCK = "settings-drawer-lock";
+    private int mSettingsPreviousDrawerLock = DrawerLayout.LOCK_MODE_UNLOCKED;
+    private android.window.OnBackInvokedCallback mSettingsBackCallback;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
+    private MenuPopupHelper mNavigationPopup;
+    private View mNavigationPopupRoot;
+    private Runnable mPendingNavigationAction;
+    private final Runnable mDispatchNavigationAction = this::dispatchNavigationAction;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -313,7 +329,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         @Override
         public void onDrawerClosed(View view) {
             super.onDrawerClosed(view);
+            if (mDrawerFragment != null) mDrawerFragment.clearTransientPressState();
+            if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
             invalidateOptionsMenu();
+            lockDrawerForSettings();
         }
 
         @Override
@@ -322,6 +341,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             // Set transparent status bar when drawer starts to move.
             if (newState != DrawerLayout.STATE_IDLE) {
                 updateStatusBarBackground();
+            } else {
+                lockDrawerForSettings();
             }
         }
     }
@@ -366,10 +387,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mContactListFilterController.checkFilterValidity(false);
 
         super.setContentView(R.layout.contacts_drawer_activity);
+        configureSystemBars();
 
         // Set up the action bar.
         mToolbar = getView(R.id.toolbar);
         setSupportActionBar(mToolbar);
+        mToolbar.setTitleTextColor(getColor(R.color.expressive_heading));
 
         // Add shadow under toolbar.
         ViewUtil.addRectangularOutlineProvider(findViewById(R.id.toolbar_parent), getResources());
@@ -379,11 +402,23 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mDrawerFragment = (DrawerFragment) getFragmentManager().findFragmentById(R.id.drawer);
         mToggle = new ContactsActionBarDrawerToggle(this, mDrawerLayout, mToolbar,
                 R.string.navigation_drawer_open, R.string.navigation_drawer_close);
+        mToggle.getDrawerArrowDrawable().setColor(getColor(R.color.expressive_heading));
         mDrawerLayout.setDrawerListener(mToggle);
+        // Keep the fragment and its loaders, but disable the old sliding drawer.
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
         // Set fallback handler for when drawer is disabled.
         mToggle.setToolbarNavigationClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                onBackPressed();
+            }
+        });
+
+        mToolbar.setNavigationOnClickListener(v -> {
+            if (mToggle.isDrawerIndicatorEnabled() && getSettingsPanel() == null
+                    && !isListFragmentInSearchMode() && !isListFragmentInSelectionMode()) {
+                openExpressiveDrawer();
+            } else {
                 onBackPressed();
             }
         });
@@ -411,6 +446,14 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         createViewsAndFragments();
 
+        if (getSettingsPanel() != null) {
+            mSettingsPreviousDrawerLock = savedState == null
+                    ? DrawerLayout.LOCK_MODE_UNLOCKED
+                    : savedState.getInt(KEY_SETTINGS_DRAWER_LOCK, DrawerLayout.LOCK_MODE_UNLOCKED);
+            updateSettingsPanelVisibility(true);
+            lockDrawerForSettings();
+        }
+
         if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
         }
@@ -418,7 +461,58 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (Log.isLoggable(Constants.PERFORMANCE_TAG, Log.DEBUG)) {
             Log.d(Constants.PERFORMANCE_TAG, "PeopleActivity.onCreate finish");
         }
-        getWindow().setBackgroundDrawable(null);
+    }
+
+    /**
+     * The opaque outer surface owns both system bar insets. The drawer and
+     * selection toolbar must not independently paint or animate the cutout.
+     */
+    private void configureSystemBars() {
+        final View root = findViewById(R.id.contacts_navigation_inset_root);
+        if (Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                final int top = insets.getInsets(WindowInsets.Type.statusBars()
+                        | WindowInsets.Type.displayCutout()).top;
+                final int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                if (view.getPaddingTop() != top || view.getPaddingBottom() != bottom) {
+                    view.setPadding(0, top, 0, bottom);
+                }
+                // Forward only the remaining insets, including the IME.
+                return insets.inset(0, top, 0, bottom);
+            });
+            root.requestApplyInsets();
+        }
+        applySystemBarSurface();
+    }
+
+    private void applySystemBarSurface() {
+        final int surface = getColor(R.color.background_primary);
+        final View root = findViewById(R.id.contacts_navigation_inset_root);
+        if (root == null) return;
+        root.setBackgroundColor(surface);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(surface));
+        getWindow().setStatusBarColor(surface);
+        getWindow().setNavigationBarColor(surface);
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            final WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                final int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(
+                        getResources().getBoolean(R.bool.expressive_light_bars) ? flags : 0,
+                        flags);
+            }
+        } else {
+            final View decor = getWindow().getDecorView();
+            final int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~flags)
+                    | (getResources().getBoolean(R.bool.expressive_light_bars) ? flags : 0));
+        }
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
@@ -594,6 +688,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onPause() {
+        dismissNavigationPopup();
         mProviderStatusWatcher.stop();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
@@ -601,7 +696,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         super.onPause();
 
         ContentResolver.removeStatusChangeListener(mStatusChangeListenerHandle);
-        onSyncStateUpdated();
+        // Sync UI is refreshed in onResume. Avoid account/sync IPC while
+        // the outgoing activity is pausing for a navigation transition.
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
@@ -614,9 +710,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onResume() {
         super.onResume();
 
-        if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
-            updateStatusBarBackground();
-        }
+        updateStatusBarBackground();
 
         if (mShouldSwitchToAllContacts) {
             switchToAllContacts();
@@ -634,6 +728,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         initializeFabVisibility();
         initializeHomeVisibility();
+        if (getSettingsPanel() != null) {
+            lockDrawerForSettings();
+            updateSettingsBackCallback(true);
+        }
 
         mSaveServiceListener = new SaveServiceListener();
         LocalBroadcastManager.getInstance(this).registerReceiver(mSaveServiceListener,
@@ -645,19 +743,14 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void updateStatusBarBackground(int color) {
-        if (!CompatUtils.isLollipopCompatible()) return;
-        if (color == -1) {
-            mDrawerLayout.setStatusBarBackgroundColor(
-                    MaterialColorMapUtils.getStatusBarColor(this));
-        } else {
-            mDrawerLayout.setStatusBarBackgroundColor(color);
-        }
-        mDrawerLayout.invalidate();
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        // Keep the notch surface independent of drawer, group and selection colors.
+        applySystemBarSurface();
     }
 
     @Override
     protected void onDestroy() {
+        dismissNavigationPopup();
+        updateSettingsBackCallback(false);
         mProviderStatusWatcher.removeListener(mProviderStatusListener);
         mContactListFilterController.removeListener(mFilterListener);
         super.onDestroy();
@@ -796,9 +889,20 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             return;
         }
 
+        if (mNavigationPopup != null || mPendingNavigationAction != null) {
+            dismissNavigationPopup();
+            return;
+        }
+
         // Handle the back event in drawer first.
         if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
             closeDrawer();
+            return;
+        }
+
+        final SettingsPanelFragment settings = getSettingsPanel();
+        if (settings != null) {
+            if (!settings.navigateBack()) dismissSettingsPanel();
             return;
         }
 
@@ -901,6 +1005,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        if (getSettingsPanel() != null) {
+            outState.putInt(KEY_SETTINGS_DRAWER_LOCK, mSettingsPreviousDrawerLock);
+        }
         if (mNewGroupAccount != null) {
             outState.putString(KEY_NEW_GROUP_ACCOUNT, mNewGroupAccount.stringify());
         }
@@ -1041,8 +1148,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     // Reset toolbar and status bar color to Contacts theme color.
     private void resetToolBarStatusBarColor() {
         findViewById(R.id.toolbar_frame).setBackgroundColor(
-                ContextCompat.getColor(this, R.color.primary_color));
-        updateStatusBarBackground(ContextCompat.getColor(this, R.color.primary_color_dark));
+                ContextCompat.getColor(this, R.color.background_primary));
+        updateStatusBarBackground(ContextCompat.getColor(this, R.color.background_primary));
     }
 
     protected DefaultContactBrowseListFragment getListFragment() {
@@ -1084,15 +1191,20 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void setDrawerLockMode(boolean enabled) {
-        // Prevent drawer from being opened by sliding from the start of screen.
-        mDrawerLayout.setDrawerLockMode(enabled ? DrawerLayout.LOCK_MODE_UNLOCKED
-                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        // Home uses a popup. Keep the enabled flag for existing Home/Up state.
+        final int lockMode = DrawerLayout.LOCK_MODE_LOCKED_CLOSED;
+        if (getSettingsPanel() != null) {
+            mSettingsPreviousDrawerLock = lockMode;
+        } else {
+            mDrawerLayout.setDrawerLockMode(lockMode);
+        }
 
         // Order of these statements matter.
         // Display back button and disable drawer indicator.
         if (enabled) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(false);
             mToggle.setDrawerIndicatorEnabled(true);
+            refreshHomeNavigationIcon();
         } else {
             mToggle.setDrawerIndicatorEnabled(false);
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -1107,12 +1219,17 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
         mToggle.syncState();
+        if (mContactsListFragment != null) mContactsListFragment.restoreExpressiveSearchIcon();
+        refreshHomeNavigationIcon();
     }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        dismissNavigationPopup();
         mToggle.onConfigurationChanged(newConfig);
+        refreshHomeNavigationIcon();
+        updateStatusBarBackground();
     }
 
     protected void onCreateGroupMenuItemClicked() {
@@ -1155,6 +1272,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     // Implementation of SelectAccountDialogFragment.Listener
     @Override
     public void onAccountChosen(AccountWithDataSet account, Bundle extraArgs) {
+        if (extraArgs != null && extraArgs.containsKey(ImportDialogFragment.KEY_RES_ID)) {
+            AccountSelectionUtil.doImport(this,
+                    extraArgs.getInt(ImportDialogFragment.KEY_RES_ID), account,
+                    extraArgs.getInt(ImportDialogFragment.KEY_SUBSCRIPTION_ID));
+            return;
+        }
         mNewGroupAccount = account;
         GroupNameEditDialogFragment.newInstanceForCreation(
                 mNewGroupAccount, GroupUtil.ACTION_CREATE_GROUP)
@@ -1189,12 +1312,60 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     public void onOpenSettings() {
-        new Handler().postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                startActivity(createPreferenceIntent());
-            }
-        }, DRAWER_CLOSE_DELAY);
+        if (getSettingsPanel() != null || isFinishing() || isDestroyed()
+                || !isSafeToCommitTransactions()) return;
+        // Use the normal system activity transition, like Messaging. Pass the
+        // already-known availability so Settings never waits for a duplicate
+        // provider-status query on its first frame.
+        final Intent intent = new Intent(this, ContactsPreferenceActivity.class);
+        intent.putExtra(ContactsPreferenceActivity.EXTRA_NEW_LOCAL_PROFILE,
+                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE);
+        intent.putExtra(ContactsPreferenceActivity.EXTRA_CONTACTS_AVAILABLE,
+                areContactsAvailable());
+        startActivity(intent);
+    }
+
+    private SettingsPanelFragment getSettingsPanel() {
+        return (SettingsPanelFragment) getFragmentManager().findFragmentByTag(TAG_SETTINGS_PANEL);
+    }
+
+    private void updateSettingsPanelVisibility(boolean visible) {
+        findViewById(R.id.settings_panel_container).setVisibility(visible ? View.VISIBLE : View.GONE);
+        findViewById(R.id.fragment_container).setVisibility(visible ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void lockDrawerForSettings() {
+        if (getSettingsPanel() != null && !mDrawerLayout.isDrawerVisible(GravityCompat.START)
+                && mDrawerLayout.getDrawerLockMode(GravityCompat.START)
+                != DrawerLayout.LOCK_MODE_LOCKED_CLOSED) {
+            mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        }
+    }
+
+    private void dismissSettingsPanel() {
+        final SettingsPanelFragment panel = getSettingsPanel();
+        if (panel == null || !isSafeToCommitTransactions()) return;
+        updateSettingsBackCallback(false);
+        getFragmentManager().beginTransaction().remove(panel).commit();
+        getFragmentManager().executePendingTransactions();
+        updateSettingsPanelVisibility(false);
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        refreshHomeNavigationIcon();
+        invalidateOptionsMenu();
+    }
+
+    private void updateSettingsBackCallback(boolean enabled) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (enabled && mSettingsBackCallback == null) {
+            // Keep Settings back navigation non-predictive without changing other pages.
+            mSettingsBackCallback = this::onBackPressed;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    mSettingsBackCallback);
+        } else if (!enabled && mSettingsBackCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mSettingsBackCallback);
+            mSettingsBackCallback = null;
+        }
     }
 
     @Override
@@ -1288,16 +1459,111 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         resetToolBarStatusBarColor();
     }
 
+    private void refreshHomeNavigationIcon() {
+        if (mToolbar == null || mToggle == null || !mToggle.isDrawerIndicatorEnabled()
+                || isInSecondLevel() || getSettingsPanel() != null
+                || isListFragmentInSearchMode() || isListFragmentInSelectionMode()) return;
+        mToolbar.setNavigationIcon(R.drawable.expressive_navigation_menu);
+        mToolbar.setNavigationContentDescription(R.string.expressive_open_navigation_menu);
+        mToolbar.getNavigationIcon().mutate().setTint(getColor(R.color.expressive_heading));
+    }
+
+    // Use Messaging's AppCompat menu backend. On selection, hide its window
+    // before navigation instead of waiting for the entire exit transition.
+    @android.annotation.SuppressLint("RestrictedApi")
+    public void openExpressiveDrawer() {
+        if (getSettingsPanel() != null || isFinishing() || isDestroyed()
+                || !isSafeToCommitTransactions() || mNavigationPopup != null
+                || mPendingNavigationAction != null
+                || isListFragmentInSearchMode() || isListFragmentInSelectionMode()
+                || mToolbar == null || !mToolbar.isAttachedToWindow()) return;
+
+        final Context context = new ContextThemeWrapper(
+                mToolbar.getContext(), R.style.ExpressiveNavigationPopupTheme);
+        final MenuBuilder menu = new MenuBuilder(context);
+        final MenuPopupHelper popup = new MenuPopupHelper(context, menu, mToolbar);
+        popup.setGravity(Gravity.START);
+
+        menu.add(0, R.id.nav_settings, 0, R.string.menu_settings)
+                .setOnMenuItemClickListener(item ->
+                        queueNavigationAction(popup, this::onOpenSettings));
+        menu.add(0, R.id.nav_myprofile, 1, R.string.settings_my_info_title)
+                .setEnabled(mDrawerFragment != null && mDrawerFragment.getLoadedProfileId() != null)
+                .setOnMenuItemClickListener(item -> {
+                    final Long profileId = mDrawerFragment == null
+                            ? null : mDrawerFragment.getLoadedProfileId();
+                    return profileId != null && queueNavigationAction(popup,
+                            () -> onProfileViewSelected(profileId));
+                });
+        menu.add(0, R.id.nav_emergency, 2, R.string.menu_emergency_information_txt)
+                .setOnMenuItemClickListener(item ->
+                        queueNavigationAction(popup, this::onEmergencyViewSelected));
+
+        popup.setOnDismissListener(() -> finishNavigationPopup(popup));
+        mNavigationPopup = popup;
+        if (!popup.tryShow()) {
+            finishNavigationPopup(popup);
+            return;
+        }
+        final View list = popup.getListView();
+        if (list != null) {
+            final View root = list.getRootView();
+            if (root != mToolbar.getRootView()) {
+                mNavigationPopupRoot = root;
+            }
+        }
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    private boolean queueNavigationAction(MenuPopupHelper popup, Runnable action) {
+        if (mNavigationPopup != popup || mPendingNavigationAction != null
+                || isFinishing() || isDestroyed() || !isSafeToCommitTransactions()) return false;
+        mPendingNavigationAction = action;
+        // MenuBuilder dismisses the ordinary menu item after this callback.
+        // Hide the popup decor now so its exit transition cannot leave a
+        // visible menu in the outgoing activity snapshot. Outside-tap and Back
+        // dismissal keep their original animation; only selection is immediate.
+        if (mNavigationPopupRoot != null) {
+            mNavigationPopupRoot.setAlpha(0f);
+            mNavigationPopupRoot.setVisibility(View.INVISIBLE);
+        }
+        return true;
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    private void finishNavigationPopup(MenuPopupHelper popup) {
+        if (mNavigationPopup != popup) return;
+        mNavigationPopup = null;
+        mNavigationPopupRoot = null;
+        if (mPendingNavigationAction != null) {
+            // Leave the menu dispatch stack, not the exit animation.
+            // No delayed launch or waiting for popup decor detachment.
+            mHandler.post(mDispatchNavigationAction);
+        }
+    }
+
+    private void dispatchNavigationAction() {
+        final Runnable action = mPendingNavigationAction;
+        mPendingNavigationAction = null;
+        if (action != null && !isFinishing() && !isDestroyed()
+                && isSafeToCommitTransactions() && mToolbar != null
+                && mToolbar.isAttachedToWindow()) {
+            action.run();
+        }
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    private void dismissNavigationPopup() {
+        final MenuPopupHelper popup = mNavigationPopup;
+        mNavigationPopup = null;
+        mNavigationPopupRoot = null;
+        mPendingNavigationAction = null;
+        mHandler.removeCallbacks(mDispatchNavigationAction);
+        if (popup != null) popup.dismiss();
+    }
+
     public void closeDrawer() {
         mDrawerLayout.closeDrawer(GravityCompat.START);
     }
-
-    private Intent createPreferenceIntent() {
-        final Intent intent = new Intent(this, ContactsPreferenceActivity.class);
-        intent.putExtra(ContactsPreferenceActivity.EXTRA_NEW_LOCAL_PROFILE,
-                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE);
-        return intent;
-    }
-
 
 }

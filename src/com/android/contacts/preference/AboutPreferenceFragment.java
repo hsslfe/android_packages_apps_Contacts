@@ -90,6 +90,18 @@ public class AboutPreferenceFragment extends PreferenceFragment {
     }
 
     @Override
+    public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        final android.widget.ListView list = view.findViewById(android.R.id.list);
+        if (list != null) {
+            list.setVerticalScrollBarEnabled(false);
+            list.setHorizontalScrollBarEnabled(false);
+            list.setFastScrollAlwaysVisible(false);
+            list.setFastScrollEnabled(false);
+        }
+    }
+
+    @Override
     public Context getContext() {
         return getActivity();
     }

@@ -18,23 +18,33 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:gravity="center_horizontal"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:forceDarkAllowed="false"
+    android:paddingBottom="80dp">
+
+    <include android:id="@+id/expressive_empty_intro" layout="@layout/expressive_intro_empty" />
 
     <ImageView
         android:id="@+id/empty_image"
-        android:layout_width="@dimen/contacts_no_account_empty_image_width"
+        android:layout_width="136dp"
+        android:layout_marginTop="36dp"
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
         android:scaleType="centerInside"
-        android:src="@drawable/contacts_no_account_empty" />
+        android:src="@drawable/expressive_contact_illustration"
+        android:importantForAccessibility="no"
+        android:contentDescription="@null" />
 
     <TextView
         android:id="@+id/message"
         style="@style/EmptyStateTextStyle"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="@dimen/contacts_no_account_empty_text_padding_top"
+        android:gravity="center"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
         android:text="@string/noContacts" />
 
     <LinearLayout

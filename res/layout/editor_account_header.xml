@@ -22,6 +22,11 @@
         android:layout_width="match_parent"
         android:minHeight="@dimen/editor_min_line_item_height"
         android:orientation="horizontal"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/expressive_contact_card"
         android:paddingBottom="@dimen/editor_name_top_margin"
         >
 
@@ -67,7 +72,7 @@
     <ImageView
         android:id="@+id/account_expander_icon"
         android:src="@drawable/quantum_ic_expand_more_vd_theme_24"
-        android:tint="@color/quantum_black_secondary_text"
+        android:tint="@color/expressive_secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|end"
