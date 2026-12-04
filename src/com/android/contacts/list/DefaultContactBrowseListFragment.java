@@ -170,7 +170,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         if (mAlphabetIndex != null) {
             final boolean show = usesHomeTabs() && !searching && mVisibleContactCount > 0;
             mAlphabetIndex.setVisibility(show ? View.VISIBLE : View.GONE);
-            // Keep card geometry independent of the centered search pill.
+            // The title and artwork remain full width; the search pill follows the cards.
             final int rightInset = show
                     ? Math.round(38 * getResources().getDisplayMetrics().density) : 0;
             if (getAdapter() instanceof DefaultContactListAdapter) {
@@ -180,12 +180,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
                 final int cardInset = Math.round(8 * getResources().getDisplayMetrics().density);
                 final android.widget.LinearLayout.LayoutParams params =
                         (android.widget.LinearLayout.LayoutParams) mExpressiveSearch.getLayoutParams();
-                final int reduction = Math.round(10 * getResources().getDisplayMetrics().density);
-                final int totalMargin = 2 * cardInset + rightInset + reduction;
-                final int left = totalMargin / 2;
-                final int right = totalMargin - left;
-                if (params.leftMargin != left || params.rightMargin != right) {
-                    params.setMargins(left, params.topMargin, right, params.bottomMargin);
+                if (params.leftMargin != cardInset || params.rightMargin != cardInset + rightInset) {
+                    params.setMargins(cardInset, params.topMargin, cardInset + rightInset,
+                            params.bottomMargin);
                     mExpressiveSearch.setLayoutParams(params);
                 }
             }
