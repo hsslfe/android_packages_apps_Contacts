@@ -83,10 +83,6 @@ public final class SettingsPanelFragment extends Fragment implements ProfileList
         updateTitle();
     }
 
-    public boolean isShowingAbout() {
-        return getChildFragmentManager().getBackStackEntryCount() > 0;
-    }
-
     public boolean navigateBack() {
         final FragmentManager fm = getChildFragmentManager();
         if (fm.getBackStackEntryCount() == 0) return false;

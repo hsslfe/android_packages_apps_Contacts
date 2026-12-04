@@ -192,10 +192,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private static final String KEY_SETTINGS_DRAWER_LOCK = "settings-drawer-lock";
     private int mSettingsPreviousDrawerLock = DrawerLayout.LOCK_MODE_UNLOCKED;
     private android.window.OnBackInvokedCallback mSettingsBackCallback;
-    private boolean mSettingsBackPreview;
-    private boolean mSettingsBackCommitting;
-    private android.view.ViewOutlineProvider mSettingsPreviousOutline;
-    private boolean mSettingsPreviousClipToOutline;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
 
@@ -684,10 +680,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onPause() {
-        if (mSettingsBackCommitting) {
-            dismissSettingsPanel();
-        }
-        resetSettingsBackPreview();
         mProviderStatusWatcher.stop();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mSaveServiceListener);
@@ -894,8 +886,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         final SettingsPanelFragment settings = getSettingsPanel();
         if (settings != null) {
-            if (mSettingsBackCommitting) return;
-            resetSettingsBackPreview();
             if (!settings.navigateBack()) dismissSettingsPanel();
             return;
         }
@@ -1340,7 +1330,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         final SettingsPanelFragment panel = getSettingsPanel();
         if (panel == null || !isSafeToCommitTransactions()) return;
         updateSettingsBackCallback(false);
-        resetSettingsBackPreview();
         getFragmentManager().beginTransaction().remove(panel).commit();
         getFragmentManager().executePendingTransactions();
         updateSettingsPanelVisibility(false);
@@ -1351,115 +1340,14 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private void updateSettingsBackCallback(boolean enabled) {
         if (Build.VERSION.SDK_INT < 33) return;
         if (enabled && mSettingsBackCallback == null) {
-            if (Build.VERSION.SDK_INT >= 34) {
-                mSettingsBackCallback = new android.window.OnBackAnimationCallback() {
-                    @Override
-                    public void onBackStarted(android.window.BackEvent event) {
-                        final SettingsPanelFragment settings = getSettingsPanel();
-                        if (settings == null || settings.isShowingAbout()
-                                || mSettingsBackCommitting
-                                || mDrawerLayout.isDrawerVisible(GravityCompat.START)) return;
-                        beginSettingsBackPreview();
-                        applySettingsBackProgress(event);
-                    }
-
-                    @Override
-                    public void onBackProgressed(android.window.BackEvent event) {
-                        if (mSettingsBackPreview && !mSettingsBackCommitting) {
-                            applySettingsBackProgress(event);
-                        }
-                    }
-
-                    @Override
-                    public void onBackCancelled() {
-                        resetSettingsBackPreview();
-                    }
-
-                    @Override
-                    public void onBackInvoked() {
-                        if (!mSettingsBackPreview) {
-                            onBackPressed();
-                            return;
-                        }
-                        if (mSettingsBackCommitting) return;
-                        mSettingsBackCommitting = true;
-                        final View panel = findViewById(R.id.settings_panel_container);
-                        panel.animate().alpha(0f).setDuration(160L)
-                                .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                                .withEndAction(() -> {
-                                    if (mSettingsBackCommitting) {
-                                        if (isSafeToCommitTransactions()) dismissSettingsPanel();
-                                        else resetSettingsBackPreview();
-                                    }
-                                }).start();
-                    }
-                };
-            } else {
-                mSettingsBackCallback = this::onBackPressed;
-            }
+            // Keep Settings back navigation non-predictive without changing other pages.
+            mSettingsBackCallback = this::onBackPressed;
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                     mSettingsBackCallback);
         } else if (!enabled && mSettingsBackCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(mSettingsBackCallback);
             mSettingsBackCallback = null;
-            resetSettingsBackPreview();
-        }
-    }
-
-    /** Preview the underlying Contacts page while the embedded Settings panel shrinks. */
-    private void beginSettingsBackPreview() {
-        resetSettingsBackPreview();
-        final View panel = findViewById(R.id.settings_panel_container);
-        final View home = findViewById(R.id.fragment_container);
-        mSettingsBackPreview = true;
-        mSettingsPreviousOutline = panel.getOutlineProvider();
-        mSettingsPreviousClipToOutline = panel.getClipToOutline();
-        final float radius = 24f * getResources().getDisplayMetrics().density;
-        panel.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-            }
-        });
-        panel.setClipToOutline(true);
-        home.setVisibility(View.VISIBLE);
-        // The surrounding surface and the revealed page both use background_primary.
-        panel.setBackgroundColor(getColor(R.color.background_primary));
-    }
-
-    private void applySettingsBackProgress(android.window.BackEvent event) {
-        final float progress = Math.max(0f, Math.min(1f, event.getProgress()));
-        final View panel = findViewById(R.id.settings_panel_container);
-        final float scale = 1f - .15f * progress;
-        final float direction = event.getSwipeEdge() == android.window.BackEvent.EDGE_LEFT
-                ? 1f : -1f;
-        final float margin = 8f * getResources().getDisplayMetrics().density;
-        panel.setScaleX(scale);
-        panel.setScaleY(scale);
-        panel.setTranslationX(direction * Math.max(0f,
-                panel.getWidth() * .075f - margin) * progress);
-    }
-
-    private void resetSettingsBackPreview() {
-        if (!mSettingsBackPreview && !mSettingsBackCommitting) return;
-        mSettingsBackPreview = false;
-        mSettingsBackCommitting = false;
-        final View panel = findViewById(R.id.settings_panel_container);
-        final View home = findViewById(R.id.fragment_container);
-        if (panel != null) {
-            panel.animate().withEndAction(null).cancel();
-            panel.setAlpha(1f);
-            panel.setScaleX(1f);
-            panel.setScaleY(1f);
-            panel.setTranslationX(0f);
-            panel.setTranslationY(0f);
-            panel.setOutlineProvider(mSettingsPreviousOutline);
-            panel.setClipToOutline(mSettingsPreviousClipToOutline);
-        }
-        mSettingsPreviousOutline = null;
-        if (home != null) {
-            home.setVisibility(getSettingsPanel() != null ? View.INVISIBLE : View.VISIBLE);
         }
     }
 

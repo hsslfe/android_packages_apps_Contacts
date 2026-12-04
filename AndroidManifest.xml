@@ -259,6 +259,7 @@
         <!-- Used to set options -->
         <activity
             android:name=".preference.ContactsPreferenceActivity"
+            android:enableOnBackInvokedCallback="false"
             android:exported="false"
             android:label="@string/activity_title_settings"
             android:launchMode="singleTop"

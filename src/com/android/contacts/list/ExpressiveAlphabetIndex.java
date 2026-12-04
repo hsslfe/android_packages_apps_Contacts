@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.ListView;
 import com.android.contacts.R;
 import java.util.Arrays;
@@ -24,11 +25,17 @@ final class ExpressiveAlphabetIndex extends View {
     private final int[] positions = new int[27];
     private int adapterOffset;
     private int active = -1;
+    private final int touchSlop;
+    private boolean tracking;
+    private boolean dragging;
+    private boolean rejected;
+    private float downX, downY;
 
     ExpressiveAlphabetIndex(Context context, ListView list) {
         super(context);
         this.list = list;
         density = getResources().getDisplayMetrics().density;
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         foreground = context.getColor(R.color.expressive_accent);
         accent = context.getColor(R.color.expressive_art_container);
         onAccent = context.getColor(R.color.expressive_art_icon);
@@ -53,7 +60,7 @@ final class ExpressiveAlphabetIndex extends View {
 
     private void updateRail() {
         // Keep the touch geometry fixed during a drag, even when the list jumps.
-        if (active >= 0) return;
+        if (tracking) return;
         ContactListItemView firstContact = null;
         for (int i = 0; i < list.getChildCount(); i++) {
             final View child = list.getChildAt(i);
@@ -140,29 +147,98 @@ final class ExpressiveAlphabetIndex extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        updateRail();
-        if (rail.height() < 27 * 6 * density) return false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (event.getX() < rail.left - 5 * density || !rail.contains(
-                        rail.centerX(), event.getY())) return false;
-                getParent().requestDisallowInterceptTouchEvent(true);
-                break;
+                finishTouch();
+                updateRail();
+                // Accept only the drawn pill, not the overlay extending to the edge.
+                if (rail.height() < 27 * 6 * density
+                        || !rail.contains(event.getX(), event.getY())) return false;
+                tracking = true;
+                downX = event.getX();
+                downY = event.getY();
+                // Do not scroll or prevent interception while Android resolves edge back.
+                return true;
             case MotionEvent.ACTION_MOVE:
-                if (active < 0) return false;
-                break;
+                if (!tracking) return false;
+                if (rejected) return true;
+                if (!dragging) {
+                    final float dx = Math.abs(event.getX() - downX);
+                    final float dy = Math.abs(event.getY() - downY);
+                    if (dx > touchSlop && dx >= dy) {
+                        rejected = true;
+                        return true;
+                    }
+                    if (dy <= touchSlop || dy <= dx * 1.25f) return true;
+                    dragging = true;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                }
+                selectLetter(event.getY());
+                return true;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
+                if (!tracking) return false;
+                // Only a completed stationary tap selects a letter without a drag.
+                if (!rejected && !dragging
+                        && Math.abs(event.getX() - downX) <= touchSlop
+                        && Math.abs(event.getY() - downY) <= touchSlop
+                        && rail.contains(event.getX(), event.getY())) {
+                    selectLetter(event.getY());
+                    performClick();
+                }
+                finishTouch();
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (!tracking) return false;
+                rejected = true;
                 active = -1;
-                getParent().requestDisallowInterceptTouchEvent(false);
+                dragging = false;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
                 invalidate();
                 return true;
+            case MotionEvent.ACTION_CANCEL:
+                final boolean handled = tracking;
+                finishTouch();
+                return handled;
             default:
-                return true;
+                return tracking;
         }
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        return true;
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        finishTouch();
+        super.onDetachedFromWindow();
+    }
+
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE && tracking) finishTouch();
+    }
+
+    private void finishTouch() {
+        final boolean wasTracking = tracking;
+        tracking = false;
+        dragging = false;
+        rejected = false;
+        active = -1;
+        if (wasTracking && getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(false);
+        }
+        if (wasTracking) invalidate();
+    }
+
+    private void selectLetter(float y) {
         final float step = (rail.height() - 8 * density) / 27f;
         int next = Math.max(0, Math.min(26,
-                (int)((event.getY() - rail.top - 4 * density) / step)));
+                (int)((y - rail.top - 4 * density) / step)));
         if (next != active) {
             active = next;
             int target = positions[next];
@@ -178,6 +254,5 @@ final class ExpressiveAlphabetIndex extends View {
             }
             invalidate();
         }
-        return true;
     }
 }
