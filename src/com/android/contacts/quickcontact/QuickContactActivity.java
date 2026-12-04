@@ -322,6 +322,17 @@ public class QuickContactActivity extends ContactsActivity {
     private boolean mHasIntentLaunched;
 
     private Contact mContactData;
+    private boolean mCallHistoryResumed;
+
+    private void refreshContactCallHistory() {
+        final ContactCallHistoryView history = findViewById(R.id.contact_call_history);
+        if (history != null && mCallHistoryResumed) history.load(mContactData);
+    }
+
+    private void clearContactCallHistory() {
+        final ContactCallHistoryView history = findViewById(R.id.contact_call_history);
+        if (history != null) history.clear();
+    }
     private ContactLoader mContactLoader;
     private PorterDuffColorFilter mColorFilter;
     private int mColorFilterColor;
@@ -883,6 +894,7 @@ public class QuickContactActivity extends ContactsActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        clearContactCallHistory();
         mHasAlreadyBeenOpened = true;
         mIsEntranceAnimationFinished = true;
         mHasComputedThemeColor = false;
@@ -1013,6 +1025,7 @@ public class QuickContactActivity extends ContactsActivity {
 
         final int actionType = mContactData == null ? ActionType.START : ActionType.UNKNOWN_ACTION;
         mContactData = data;
+        refreshContactCallHistory();
 
         final int newContactType;
         if (DirectoryContactUtil.isDirectoryContact(mContactData)) {
@@ -1131,6 +1144,8 @@ public class QuickContactActivity extends ContactsActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        mCallHistoryResumed = true;
+        refreshContactCallHistory();
         // If returning from a launched activity, repopulate the contact and about card
         if (mHasIntentLaunched) {
             mHasIntentLaunched = false;
@@ -1143,6 +1158,8 @@ public class QuickContactActivity extends ContactsActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        mCallHistoryResumed = false;
+        clearContactCallHistory();
         dismissProgressBar();
     }
 

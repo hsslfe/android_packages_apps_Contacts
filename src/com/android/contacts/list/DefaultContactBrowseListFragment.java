@@ -147,6 +147,8 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
     private android.widget.TextView mTabEmpty;
     private int mVisibleContactCount;
+    private ExpressiveAlphabetIndex mAlphabetIndex;
+    private int mOriginalListPaddingRight;
 
     private boolean usesHomeTabs() {
         return getFilter() != null && getFilter().isContactsFilterType();
@@ -163,6 +165,17 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         getListView().setFastScrollAlwaysVisible(false);
         getListView().setFastScrollEnabled(false);
         getListView().setVerticalScrollBarEnabled(false);
+        if (mAlphabetIndex != null) {
+            final boolean show = usesHomeTabs() && !searching && mVisibleContactCount > 0;
+            mAlphabetIndex.setVisibility(show ? View.VISIBLE : View.GONE);
+            final int right = mOriginalListPaddingRight + (show
+                    ? Math.round(28 * getResources().getDisplayMetrics().density) : 0);
+            final android.widget.ListView list = getListView();
+            if (list.getPaddingRight() != right) {
+                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), right,
+                        list.getPaddingBottom());
+            }
+        }
     }
     private View mSearchProgress;
     private View mEmptyAccountView;
@@ -356,6 +369,15 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             bindListHeader(mVisibleContactCount);
         }
         super.onLoadFinished(loader, data);
+        if (loader.getId() == Directory.DEFAULT && mAlphabetIndex != null
+                && loader instanceof FavoritesAndContactsLoader && data != null) {
+            // Find the first actual row (directory headers are not cursor rows).
+            int offset = 0;
+            while (offset < getAdapter().getCount() && getAdapter().getItem(offset) == null) {
+                offset++;
+            }
+            mAlphabetIndex.setPositions(((FavoritesAndContactsLoader) loader).getAlphabetPositions(), offset);
+        }
         updateExpressiveHome();
         if (!isSearchMode()) {
             maybeShowHamburgerFeatureHighlight();
@@ -559,6 +581,17 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         super.onCreateView(inflater, container);
 
         initSwipeRefreshLayout();
+        final View listContainer = getView().findViewById(R.id.contact_list);
+        mOriginalListPaddingRight = getListView().getPaddingRight();
+        if (listContainer instanceof android.widget.FrameLayout) {
+            mAlphabetIndex = new ExpressiveAlphabetIndex(inflater.getContext(), getListView());
+            final android.widget.FrameLayout.LayoutParams railParams =
+                    new android.widget.FrameLayout.LayoutParams(
+                            Math.round(72 * getResources().getDisplayMetrics().density),
+                            ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.RIGHT);
+            mAlphabetIndex.setVisibility(View.GONE);
+            ((android.widget.FrameLayout) listContainer).addView(mAlphabetIndex, railParams);
+        }
 
         // Putting the header view inside a container will allow us to make
         // it invisible later. See checkHeaderViewVisibility()

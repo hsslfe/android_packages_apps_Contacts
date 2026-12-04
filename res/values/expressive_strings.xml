@@ -15,4 +15,15 @@
     <string name="expressive_detail_video">Video</string>
     <string name="expressive_detail_message">Message</string>
     <string name="expressive_detail_whatsapp" translatable="false">WhatsApp</string>
+    <string name="expressive_call_history">Call logs</string>
+    <string name="expressive_call_history_see_all">See all</string>
+    <string name="expressive_call_history_incoming">Incoming call</string>
+    <string name="expressive_call_history_outgoing">Outgoing call</string>
+    <string name="expressive_call_history_missed">Missed call</string>
+    <string name="expressive_call_history_rejected">Declined call</string>
+    <string name="expressive_call_history_blocked">Blocked call</string>
+    <string name="expressive_call_history_other">Call</string>
+    <string name="expressive_call_history_empty">No recent calls</string>
+    <string name="expressive_call_history_duration">%1$d min %2$02d sec</string>
+    <string name="expressive_call_history_seconds">%1$d sec</string>
 </resources>

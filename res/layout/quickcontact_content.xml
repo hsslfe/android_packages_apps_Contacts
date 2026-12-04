@@ -58,6 +58,15 @@
             android:visibility="gone"
             cardview:cardCornerRadius="@dimen/expanding_entry_card_card_corner_radius" />
 
+        <com.android.contacts.quickcontact.ContactCallHistoryView
+            android:id="@+id/contact_call_history"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/expanding_entry_card_marginStartEnd"
+            android:layout_marginEnd="@dimen/expanding_entry_card_marginStartEnd"
+            android:layout_marginBottom="@dimen/expanding_entry_card_marginBottom"
+            android:visibility="gone" />
+
         <com.android.contacts.quickcontact.ExpandingEntryCardView
             style="@style/ExpandingEntryCardStyle"
             android:id="@+id/permission_explanation_card"

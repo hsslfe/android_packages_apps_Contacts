@@ -7,17 +7,19 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.ListView;
-import android.widget.SectionIndexer;
-import android.widget.HeaderViewListAdapter;
-import android.widget.ListAdapter;
 import com.android.contacts.R;
+import java.util.Arrays;
 
-/** Compact outlined A-Z drag index with an ephemeral selected-letter preview. */
+/** Compact favorites and alphabet fast-scroll rail for the unified contacts list. */
 final class ExpressiveAlphabetIndex extends View {
+    private static final String LETTERS = "★ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private final ListView list;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF rail = new RectF();
     private final float density;
     private final int foreground, accent, onAccent, surface, outline;
+    private final int[] positions = new int[27];
+    private int adapterOffset;
     private int active = -1;
 
     ExpressiveAlphabetIndex(Context context, ListView list) {
@@ -29,58 +31,79 @@ final class ExpressiveAlphabetIndex extends View {
         onAccent = context.getColor(R.color.expressive_art_icon);
         surface = context.getColor(R.color.expressive_surface);
         outline = context.getColor(R.color.expressive_secondary);
+        Arrays.fill(positions, -1);
         setContentDescription(context.getString(R.string.expressive_alphabet_index));
+    }
+
+    void setPositions(int[] offsets, int offset) {
+        Arrays.fill(positions, -1);
+        if (offsets != null) System.arraycopy(offsets, 0, positions, 0,
+                Math.min(positions.length, offsets.length));
+        adapterOffset = offset;
+        invalidate();
+    }
+
+    private void updateRail() {
+        float right = getWidth() - 4 * density;
+        float end = Math.max(0, getHeight() - 112 * density);
+        float available = Math.max(0, end - getHeight() * .34f);
+        float height = Math.min(27 * 14 * density + 8 * density, available);
+        rail.set(right - 21 * density, end - height, right, end);
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        final float right = getWidth() - 3 * density;
-        final float left = right - 25 * density;
-        final float center = (left + right) / 2;
-        final float step = getHeight() / 26f;
-        if (step <= 0) return;
-        final RectF bounds = new RectF(left, density, right, getHeight() - density);
+        updateRail();
+        if (rail.height() < 27 * 6 * density) return;
+        final float center = rail.centerX();
+        final float step = (rail.height() - 8 * density) / 27f;
+        final float start = rail.top + 4 * density;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(surface);
-        canvas.drawRoundRect(bounds, 13 * density, 13 * density, paint);
+        canvas.drawRoundRect(rail, 11 * density, 11 * density, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(density);
-        paint.setColor(outline);
-        canvas.drawRoundRect(bounds, 13 * density, 13 * density, paint);
+        paint.setStrokeWidth(.5f * density);
+        paint.setColor((outline & 0x00ffffff) | 0x50000000);
+        canvas.drawRoundRect(rail, 11 * density, 11 * density, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(Math.min(11 * density, step * .78f));
-        for (int i = 0; i < 26; i++) {
-            final float y = (i + .5f) * step;
+        paint.setTextSize(Math.min(10 * density, step * .82f));
+        for (int i = 0; i < 27; i++) {
+            float y = start + (i + .5f) * step;
             if (i == active) {
                 paint.setColor(accent);
-                canvas.drawCircle(center, y, Math.min(step / 2, 11 * density), paint);
+                canvas.drawCircle(center, y, Math.min(step / 2, 9 * density), paint);
             }
             paint.setColor(i == active ? onAccent : foreground);
-            canvas.drawText(String.valueOf((char) ('A' + i)), center,
+            paint.setAlpha(i == active || positions[i] >= 0 ? 255 : 150);
+            canvas.drawText(LETTERS.substring(i, i + 1), center,
                     y - (paint.ascent() + paint.descent()) / 2, paint);
         }
+        paint.setAlpha(255);
         if (active >= 0) {
-            final float radius = 24 * density;
-            final float x = left - radius - 4 * density;
-            final float y = Math.max(radius, Math.min(getHeight() - radius, (active + .5f) * step));
+            float radius = 20 * density;
+            float x = rail.left - radius - 4 * density;
+            float y = start + (active + .5f) * step;
             paint.setColor(accent);
             canvas.drawCircle(x, y, radius, paint);
             paint.setColor(onAccent);
-            paint.setTextSize(24 * density);
-            canvas.drawText(String.valueOf((char) ('A' + active)), x,
+            paint.setTextSize(22 * density);
+            canvas.drawText(LETTERS.substring(active, active + 1), x,
                     y - (paint.ascent() + paint.descent()) / 2, paint);
         }
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        updateRail();
+        if (rail.height() < 27 * 6 * density) return false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (event.getX() < getWidth() - 32 * density) return false;
+                if (event.getX() < rail.left - 5 * density || !rail.contains(
+                        rail.centerX(), event.getY())) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                // Select immediately, then follow the drag.
                 break;
             case MotionEvent.ACTION_MOVE:
+                if (active < 0) return false;
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -91,38 +114,24 @@ final class ExpressiveAlphabetIndex extends View {
             default:
                 return true;
         }
-        final int next = Math.max(0, Math.min(25, (int)(event.getY() * 26 / Math.max(1, getHeight()))));
+        final float step = (rail.height() - 8 * density) / 27f;
+        int next = Math.max(0, Math.min(26,
+                (int)((event.getY() - rail.top - 4 * density) / step)));
         if (next != active) {
             active = next;
-            jumpToLetter((char) ('A' + next));
+            int target = positions[next];
+            if (next > 0 && target < 0) {
+                for (int i = next + 1; i < positions.length && target < 0; i++) {
+                    target = positions[i];
+                }
+                for (int i = next - 1; i > 0 && target < 0; i--) target = positions[i];
+            }
+            if (target >= 0) {
+                int position = target + adapterOffset + list.getHeaderViewsCount();
+                if (position < list.getCount()) list.setSelectionFromTop(position, 0);
+            }
             invalidate();
         }
         return true;
-    }
-
-    private void jumpToLetter(char letter) {
-        ListAdapter adapter = list.getAdapter();
-        if (adapter instanceof HeaderViewListAdapter) {
-            adapter = ((HeaderViewListAdapter) adapter).getWrappedAdapter();
-        }
-        if (!(adapter instanceof SectionIndexer)) return;
-        final SectionIndexer index = (SectionIndexer) adapter;
-        final Object[] sections = index.getSections();
-        if (sections == null) return;
-        int target = -1;
-        for (int i = 0; i < sections.length; i++) {
-            final String label = String.valueOf(sections[i]);
-            if (label.isEmpty()) continue;
-            final char first = Character.toUpperCase(label.charAt(0));
-            if (first >= 'A' && first <= 'Z') {
-                target = i;
-                if (first >= letter) break;
-            }
-        }
-        if (target < 0) return;
-        final int pos = index.getPositionForSection(target);
-        if (pos >= 0 && pos < adapter.getCount()) {
-            list.setSelectionFromTop(pos + list.getHeaderViewsCount(), 0);
-        }
     }
 }

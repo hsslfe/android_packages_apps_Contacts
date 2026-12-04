@@ -38,6 +38,12 @@ public class QuickContactImageView extends ImageView {
     private PorterDuffColorFilter mBusinessIconTint;
     private final int mHeroContainer;
     private int mAvatarBottomLimit = Integer.MAX_VALUE;
+    private boolean mCompactEditorAvatar;
+
+    public void setCompactEditorAvatar(boolean compact) {
+        mCompactEditorAvatar = compact;
+        invalidate();
+    }
 
     public void setAvatarBottomLimit(int bottomLimit) {
         if (mAvatarBottomLimit != bottomLimit) {
@@ -75,15 +81,16 @@ public class QuickContactImageView extends ImageView {
     protected void onDraw(Canvas canvas) {
         if (mOriginalDrawable == null || mIllustration == null) return;
         final float density = getResources().getDisplayMetrics().density;
-        final float top = 56 * density;
-        final boolean portrait = !getResources().getBoolean(R.bool.quickcontact_two_panel);
+        final float top = (mCompactEditorAvatar ? 16 : 56) * density;
+        final boolean portrait = mCompactEditorAvatar || !getResources().getBoolean(R.bool.quickcontact_two_panel);
         final float bottom = portrait ? Math.min(getHeight(), mAvatarBottomLimit)
                 : Math.min(getHeight() - 70 * density, mAvatarBottomLimit);
         final float size = Math.min((portrait ? 100 : 112) * density,
                 Math.min(getWidth() * .50f, bottom - top));
         if (size <= 8 * density) return;
         final float cx = getWidth() / 2f;
-        final float cy = portrait ? bottom - size / 2f : (top + bottom) / 2f;
+        final float cy = mCompactEditorAvatar ? (top + bottom) / 2f
+                : portrait ? bottom - size / 2f : (top + bottom) / 2f;
         final int alpha = Math.min(255, Math.round(size / (80 * density) * 255));
         final int left = Math.round(cx - size / 2);
         final int upper = Math.round(cy - size / 2);
