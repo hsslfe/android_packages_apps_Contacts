@@ -220,7 +220,9 @@ public final class ContactsPreferenceActivity extends PreferenceActivity
         final DisplayOptionsPreferenceFragment fragment =
                 (DisplayOptionsPreferenceFragment)
                         getFragmentManager().findFragmentByTag(TAG_DISPLAY_OPTIONS);
-        fragment.updateMyInfoPreference(hasProfile, displayName, contactId, displayNameSource);
+        if (fragment != null && fragment.isAdded()) {
+            fragment.updateMyInfoPreference(hasProfile, displayName, contactId, displayNameSource);
+        }
     }
 
     @Override

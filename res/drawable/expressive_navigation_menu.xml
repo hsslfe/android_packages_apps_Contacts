@@ -4,5 +4,5 @@
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="@color/expressive_heading"
-        android:pathData="M12,4a2,2 0,1 0,0 4a2,2 0,1 0,0 -4M12,10a2,2 0,1 0,0 4a2,2 0,1 0,0 -4M12,16a2,2 0,1 0,0 4a2,2 0,1 0,0 -4"/>
+        android:pathData="M3,6h18v2H3zM3,11h18v2H3zM3,16h18v2H3z"/>
 </vector>

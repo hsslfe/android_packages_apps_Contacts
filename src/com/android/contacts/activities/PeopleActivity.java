@@ -54,7 +54,8 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyCharacterMap;
 import androidx.appcompat.view.ContextThemeWrapper;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.view.menu.MenuBuilder;
+import androidx.appcompat.view.menu.MenuPopupHelper;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -92,6 +93,7 @@ import com.android.contacts.logging.ScreenEvent.ScreenType;
 import com.android.contacts.model.AccountTypeManager;
 import com.android.contacts.model.account.AccountInfo;
 import com.android.contacts.model.account.AccountWithDataSet;
+import com.android.contacts.preference.ContactsPreferenceActivity;
 import com.android.contacts.preference.SettingsPanelFragment;
 import com.android.contacts.interactions.ImportDialogFragment;
 import com.android.contacts.util.AccountSelectionUtil;
@@ -197,7 +199,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private android.window.OnBackInvokedCallback mSettingsBackCallback;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
-    private PopupMenu mNavigationPopup;
+    private MenuPopupHelper mNavigationPopup;
+    private View mNavigationPopupRoot;
+    private Runnable mPendingNavigationAction;
+    private final Runnable mDispatchNavigationAction = this::dispatchNavigationAction;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -883,7 +888,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             return;
         }
 
-        if (mNavigationPopup != null) {
+        if (mNavigationPopup != null || mPendingNavigationAction != null) {
             dismissNavigationPopup();
             return;
         }
@@ -1308,18 +1313,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     public void onOpenSettings() {
         if (getSettingsPanel() != null || isFinishing() || isDestroyed()
                 || !isSafeToCommitTransactions()) return;
-        mSettingsPreviousDrawerLock = mDrawerLayout.getDrawerLockMode(GravityCompat.START);
-        updateSettingsPanelVisibility(true);
-        final SettingsPanelFragment panel = SettingsPanelFragment.newInstance(
-                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE, areContactsAvailable());
-        getFragmentManager().beginTransaction()
-                .add(R.id.settings_panel_container, panel, TAG_SETTINGS_PANEL).commit();
-        getFragmentManager().executePendingTransactions();
-        updateSettingsBackCallback(true);
-        // The destination is already rendered underneath the drawer, like group navigation.
-        // Only the normal drawer animation is needed; there is no activity-open transition.
-        closeDrawer();
-        lockDrawerForSettings();
+        // Match Messaging: a normal activity launch uses the system page transition.
+        // Keep the standalone settings activity's existing non-predictive Back policy.
+        final Intent intent = new Intent(this, ContactsPreferenceActivity.class);
+        intent.putExtra(ContactsPreferenceActivity.EXTRA_NEW_LOCAL_PROFILE,
+                ContactEditorFragment.INTENT_EXTRA_NEW_LOCAL_PROFILE);
+        startActivity(intent);
     }
 
     private SettingsPanelFragment getSettingsPanel() {
@@ -1465,46 +1464,108 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mToolbar.getNavigationIcon().mutate().setTint(getColor(R.color.expressive_heading));
     }
 
-    // Preserve existing callers, but use the same native AppCompat popup as Messaging.
+    // Use the same AppCompat menu backend as Messaging's PopupMenu, with access
+    // to its window root so navigation can wait for the real exit animation.
+    @android.annotation.SuppressLint("RestrictedApi")
     public void openExpressiveDrawer() {
         if (getSettingsPanel() != null || isFinishing() || isDestroyed()
                 || !isSafeToCommitTransactions() || mNavigationPopup != null
+                || mPendingNavigationAction != null
                 || isListFragmentInSearchMode() || isListFragmentInSelectionMode()
                 || mToolbar == null || !mToolbar.isAttachedToWindow()) return;
 
-        final PopupMenu popup = new PopupMenu(
-                new ContextThemeWrapper(mToolbar.getContext(), R.style.ExpressiveNavigationPopupTheme),
-                mToolbar, Gravity.START);
-        popup.getMenu().add(0, R.id.nav_settings, 0, R.string.menu_settings);
-        popup.getMenu().add(0, R.id.nav_myprofile, 1, R.string.settings_my_info_title)
-                .setEnabled(mDrawerFragment != null && mDrawerFragment.getLoadedProfileId() != null);
-        popup.getMenu().add(0, R.id.nav_emergency, 2, R.string.menu_emergency_information_txt);
-        popup.setOnMenuItemClickListener(item -> {
-            if (isFinishing() || isDestroyed() || !isSafeToCommitTransactions()) return false;
-            if (item.getItemId() == R.id.nav_settings) {
-                onOpenSettings();
-                return true;
-            } else if (item.getItemId() == R.id.nav_myprofile) {
-                final Long profileId = mDrawerFragment == null
-                        ? null : mDrawerFragment.getLoadedProfileId();
-                if (profileId != null) onProfileViewSelected(profileId);
-                return true;
-            } else if (item.getItemId() == R.id.nav_emergency) {
-                onEmergencyViewSelected();
-                return true;
+        final Context context = new ContextThemeWrapper(
+                mToolbar.getContext(), R.style.ExpressiveNavigationPopupTheme);
+        final MenuBuilder menu = new MenuBuilder(context);
+        final MenuPopupHelper popup = new MenuPopupHelper(context, menu, mToolbar);
+        popup.setGravity(Gravity.START);
+
+        menu.add(0, R.id.nav_settings, 0, R.string.menu_settings)
+                .setOnMenuItemClickListener(item ->
+                        queueNavigationAction(popup, this::onOpenSettings));
+        menu.add(0, R.id.nav_myprofile, 1, R.string.settings_my_info_title)
+                .setEnabled(mDrawerFragment != null && mDrawerFragment.getLoadedProfileId() != null)
+                .setOnMenuItemClickListener(item -> {
+                    final Long profileId = mDrawerFragment == null
+                            ? null : mDrawerFragment.getLoadedProfileId();
+                    return profileId != null && queueNavigationAction(popup,
+                            () -> onProfileViewSelected(profileId));
+                });
+        menu.add(0, R.id.nav_emergency, 2, R.string.menu_emergency_information_txt)
+                .setOnMenuItemClickListener(item ->
+                        queueNavigationAction(popup, this::onEmergencyViewSelected));
+
+        popup.setOnDismissListener(() -> {
+            // AppCompat can report dismissal while the platform exit transition
+            // still owns the popup decor. Keep the root until it detaches.
+            if (mNavigationPopup == popup && (mPendingNavigationAction == null
+                    || mNavigationPopupRoot == null
+                    || !mNavigationPopupRoot.isAttachedToWindow())) {
+                finishNavigationPopup(popup);
             }
-            return false;
-        });
-        popup.setOnDismissListener(dismissed -> {
-            if (mNavigationPopup == dismissed) mNavigationPopup = null;
         });
         mNavigationPopup = popup;
-        popup.show();
+        if (!popup.tryShow()) {
+            finishNavigationPopup(popup);
+            return;
+        }
+        final View list = popup.getListView();
+        if (list != null) {
+            final View root = list.getRootView();
+            if (root != mToolbar.getRootView()) {
+                mNavigationPopupRoot = root;
+                root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override
+                    public void onViewAttachedToWindow(View v) {}
+
+                    @Override
+                    public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        finishNavigationPopup(popup);
+                    }
+                });
+            }
+        }
     }
 
-    private void dismissNavigationPopup() {
-        final PopupMenu popup = mNavigationPopup;
+    @android.annotation.SuppressLint("RestrictedApi")
+    private boolean queueNavigationAction(MenuPopupHelper popup, Runnable action) {
+        if (mNavigationPopup != popup || mPendingNavigationAction != null
+                || isFinishing() || isDestroyed() || !isSafeToCommitTransactions()) return false;
+        // MenuBuilder closes ordinary menu items after the click listener returns.
+        // Do not launch the destination until the popup window has left the screen.
+        mPendingNavigationAction = action;
+        return true;
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    private void finishNavigationPopup(MenuPopupHelper popup) {
+        if (mNavigationPopup != popup) return;
         mNavigationPopup = null;
+        mNavigationPopupRoot = null;
+        if (mPendingNavigationAction != null) {
+            // Leave the popup's window removal / menu dispatch call stack first.
+            mHandler.post(mDispatchNavigationAction);
+        }
+    }
+
+    private void dispatchNavigationAction() {
+        final Runnable action = mPendingNavigationAction;
+        mPendingNavigationAction = null;
+        if (action != null && !isFinishing() && !isDestroyed()
+                && isSafeToCommitTransactions() && mToolbar != null
+                && mToolbar.isAttachedToWindow()) {
+            action.run();
+        }
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi")
+    private void dismissNavigationPopup() {
+        final MenuPopupHelper popup = mNavigationPopup;
+        mNavigationPopup = null;
+        mNavigationPopupRoot = null;
+        mPendingNavigationAction = null;
+        mHandler.removeCallbacks(mDispatchNavigationAction);
         if (popup != null) popup.dismiss();
     }
 
