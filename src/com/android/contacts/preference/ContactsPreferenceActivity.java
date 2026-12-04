@@ -60,6 +60,7 @@ public final class ContactsPreferenceActivity extends PreferenceActivity
     private AppCompatDelegate mCompatDelegate;
 
     public static final String EXTRA_NEW_LOCAL_PROFILE = "newLocalProfile";
+    public static final String EXTRA_CONTACTS_AVAILABLE = "contactsAvailable";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,8 +79,12 @@ public final class ContactsPreferenceActivity extends PreferenceActivity
         mProviderStatusWatcher = ProviderStatusWatcher.getInstance(this);
 
         mNewLocalProfileExtra = getIntent().getStringExtra(EXTRA_NEW_LOCAL_PROFILE);
-        final int providerStatus = mProviderStatusWatcher.getProviderStatus();
-        mAreContactsAvailable = providerStatus == ProviderStatus.STATUS_NORMAL;
+        if (getIntent().hasExtra(EXTRA_CONTACTS_AVAILABLE)) {
+            mAreContactsAvailable = getIntent().getBooleanExtra(EXTRA_CONTACTS_AVAILABLE, false);
+        } else {
+            final int providerStatus = mProviderStatusWatcher.getProviderStatus();
+            mAreContactsAvailable = providerStatus == ProviderStatus.STATUS_NORMAL;
+        }
 
         if (savedInstanceState == null) {
             final DisplayOptionsPreferenceFragment fragment =
