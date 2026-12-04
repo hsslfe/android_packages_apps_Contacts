@@ -80,14 +80,20 @@ final class ExpressiveAlphabetIndex extends View {
                 + 2 * fullStep / (1f - .5f / LETTERS.length());
         final float top = Math.max(expandedTop,
                 rowLocation[1] - railLocation[1] + 3 * density);
-        // Place the entire rail as far right as possible without clipping the
-        // half-dp outline. Keep its drawing and touch bounds in the same rect.
-        final float right = getWidth() - .25f * density;
-        if (end <= top) {
+        // Center the whole pill in the actual gutter between the visible card
+        // edge and the right edge of this full-width list container.
+        // Both normal and selected contact card drawables have an 8dp right inset.
+        final float cardRight = rowLocation[0] - railLocation[0]
+                + firstContact.getWidth() - Math.round(8 * density);
+        final float screenRight = getWidth();
+        final float gutter = screenRight - cardRight;
+        final float width = Math.min(21 * density, gutter - .5f * density);
+        if (end <= top || width <= 0) {
             rail.setEmpty();
             return;
         }
-        rail.set(right - 21 * density, top, right, end);
+        final float center = (cardRight + screenRight) / 2f;
+        rail.set(center - width / 2f, top, center + width / 2f, end);
     }
 
     @Override protected void onDraw(Canvas canvas) {

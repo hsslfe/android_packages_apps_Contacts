@@ -590,7 +590,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             mAlphabetIndex = new ExpressiveAlphabetIndex(inflater.getContext(), getListView());
             final android.widget.FrameLayout.LayoutParams railParams =
                     new android.widget.FrameLayout.LayoutParams(
-                            Math.round(72 * getResources().getDisplayMetrics().density),
+                            // Allow room for the floating letter indicator when the rail
+                            // is centered inward in the contact-list gutter.
+                            Math.round(96 * getResources().getDisplayMetrics().density),
                             ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.RIGHT);
             mAlphabetIndex.setVisibility(View.GONE);
             ((android.widget.FrameLayout) listContainer).addView(mAlphabetIndex, railParams);
